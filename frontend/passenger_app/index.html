@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mumbai Railway Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/passenger.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-auth-compat.js"></script>
+    
+    <!-- Activity Tracker Service -->
+    <script src="../services/activityTracker.js"></script>
+    
+    <!-- Daily Data Logger Service -->
+    <script src="../services/dailyDataLogger.js"></script>
+    
+    <!-- Data Structures & Algorithms -->
+    <script src="js/dataStructures.js"></script>
+    
+    <!-- NPS Feedback System -->
+    <script src="js/npsFeedback.js"></script>
+</head>
+<body>
+    <!-- Main App (No Landing Page - Centralized Login at /login.html) -->
+    <div id="mainApp" class="main-app">
+        <header class="header">
+            <div class="header-top">
+                <h1>� Mumbai Railway</h1>
+                <div class="user-section">
+                    <div id="userProfile" class="user-profile">
+                        <span id="userName"></span>
+                        <span id="userRole" class="user-role"></span>
+                        <button id="logoutBtn" class="auth-btn">Logout</button>
+                    </div>
+                </div>
+            </div>
+            <nav class="tabs">
+                <button class="tab-btn active" data-tab="tracker">🚊 Train Tracker</button>
+                <button class="tab-btn" data-tab="planner">🗺️ Route Planner</button>
+                <button class="tab-btn" data-tab="booking">🎫 Booking</button>
+                <button class="tab-btn" data-tab="predictions">📊 Predictions</button>
+            </nav>
+        </header>
+
+        <main class="main-content">
+            <!-- Train Tracker Tab -->
+            <div class="tab-content active" id="tracker-tab">
+                <div class="tracker-section">
+                    <h2>Live Train Tracking</h2>
+                    <div class="map-container" id="map-container">
+                        <div id="map"></div>
+                    </div>
+                    <div class="train-list" id="trainList">
+                        <!-- Dynamic train list will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Route Planner Tab -->
+            <div class="tab-content" id="planner-tab">
+                <div class="route-planner">
+                    <h2>🗺️ Plan Your Journey</h2>
+                    <div class="route-form">
+                        <div class="route-inputs">
+                            <div class="input-group">
+                                <label for="fromLocation">📍 From:</label>
+                                <input type="text" id="fromLocation" placeholder="Enter starting station" autocomplete="off">
+                                <div id="fromSuggestions" class="suggestions-dropdown"></div>
+                            </div>
+                            <div class="route-arrow">
+                                <div style="font-size: 24px; color: #667eea;">→</div>
+                            </div>
+                            <div class="input-group">
+                                <label for="toLocation">🎯 To:</label>
+                                <input type="text" id="toLocation" placeholder="Enter destination station" autocomplete="off">
+                                <div id="toSuggestions" class="suggestions-dropdown"></div>
+                            </div>
+                        </div>
+                        <button id="planRouteBtn" class="primary-btn" style="width: 100%; margin-top: 20px;" onclick="handlePlanRoute()">
+                            🚊 PLAN ROUTE
+                        </button>
+                    </div>
+                    <div id="routeResults" class="route-results">
+                        <div class="route-display-simple">
+                            <!-- Route directions will be shown here by default -->
+                            <div id="routeDirections" class="route-directions">
+                                <div class="no-routes-message" id="noRouteMessage">
+                                    <div style="font-size: 48px; margin-bottom: 20px;">🗺️</div>
+                                    <h3>Ready to Plan Your Journey!</h3>
+                                    <p>Enter your starting point and destination above to get the best route suggestions for Mumbai local trains.</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Map container (hidden by default) -->
+                            <div id="routeMapContainer" class="route-map-container" style="display: none;">
+                                <div class="map-header">
+                                    <h3>🗺️ Route Map</h3>
+                                    <button id="hideMapBtn" class="secondary-btn">📋 Show Directions</button>
+                                </div>
+                                <div id="routeMap" class="route-map"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Booking Tab -->
+            <div class="tab-content" id="booking-tab">
+                <div class="booking-section">
+                    <h2>Book Your Train Ticket</h2>
+                    <div class="booking-form">
+                        <div class="input-group">
+                            <label for="bookingFrom">From Station:</label>
+                            <select id="bookingFrom">
+                                <option value="">Select departure station</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="bookingTo">To Station:</label>
+                            <select id="bookingTo">
+                                <option value="">Select arrival station</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="travelDate">Travel Date:</label>
+                            <input type="date" id="travelDate">
+                        </div>
+                        <div class="input-group">
+                            <label for="passengerCount">Number of Passengers:</label>
+                            <input type="number" id="passengerCount" min="1" max="6" value="1">
+                        </div>
+                        <div class="input-group">
+                            <label for="ticketType">Ticket Type:</label>
+                            <select id="ticketType">
+                                <option value="second">Second Class</option>
+                                <option value="first">First Class</option>
+                            </select>
+                        </div>
+                        <div class="fare-display" id="fareDisplay">
+                            <span class="fare-label">Total Fare:</span>
+                            <span class="fare-amount" id="fareAmount">₹0</span>
+                        </div>
+                        <button id="bookTicketBtn" class="primary-btn">Book Ticket</button>
+                    </div>
+                    
+                    <div id="bookingResult" class="booking-result" style="display: none;">
+                        <!-- Booking confirmation will appear here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Predictions Tab -->
+            <div class="tab-content" id="predictions-tab">
+                <div class="predictions-section">
+                    <h2>🤖 AI Predictions</h2>
+                    <div class="prediction-controls">
+                        <div class="prediction-form">
+                            <div class="input-group">
+                                <label for="predictionRoute">🚊 Select Train Route:</label>
+                                <select id="predictionRoute">
+                                    <option value="">Choose a route</option>
+                                    <option value="western-line">Western Line (Churchgate - Virar)</option>
+                                    <option value="central-line">Central Line (CST - Kalyan)</option>
+                                    <option value="harbour-line">Harbour Line (CST - Panvel)</option>
+                                    <option value="trans-harbour">Trans-Harbour Line (Thane - Vashi)</option>
+                                </select>
+                            </div>
+                            <div class="prediction-options">
+                                <div class="option-group">
+                                    <label>📊 Prediction Type:</label>
+                                    <div class="radio-group">
+                                        <label class="radio-option">
+                                            <input type="radio" name="predictionType" value="delay" checked>
+                                            <span>Delay Predictions</span>
+                                        </label>
+                                        <label class="radio-option">
+                                            <input type="radio" name="predictionType" value="crowd">
+                                            <span>Crowd Analysis</span>
+                                        </label>
+                                        <label class="radio-option">
+                                            <input type="radio" name="predictionType" value="eta">
+                                            <span>ETA Forecast</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <button id="getPredictionsBtn" class="primary-btn" style="width: 100%; margin-top: 20px;">
+                                🔮 GET AI PREDICTIONS
+                            </button>
+                        </div>
+                    </div>
+                    <div id="predictionResults" class="prediction-results">
+                        <div class="no-prediction-message">
+                            <div style="font-size: 48px; margin-bottom: 20px;">🤖</div>
+                            <h3>AI-Powered Train Predictions</h3>
+                            <p>Select a train route above to get intelligent predictions about delays, crowd levels, and estimated arrival times based on real-time data and machine learning algorithms.</p>
+                            <div class="ai-features">
+                                <div class="feature-item">
+                                    <span class="feature-icon">⏰</span>
+                                    <span>Real-time Delay Analysis</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-icon">👥</span>
+                                    <span>Crowd Density Prediction</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-icon">📈</span>
+                                    <span>Historical Pattern Analysis</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <form id="loginForm">
+                <h2>🔐 Login</h2>
+                <div class="input-group">
+                    <label for="loginEmail">Email:</label>
+                    <input type="email" id="loginEmail" placeholder="Enter your email" required>
+                </div>
+                <div class="input-group">
+                    <label for="loginPassword">Password:</label>
+                    <input type="password" id="loginPassword" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" class="primary-btn">Login</button>
+                <p class="auth-switch">Don't have an account? <a href="#" id="switchToSignup">Sign up here</a></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Signup Modal -->
+    <div id="signupModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <form id="signupForm">
+                <h2>📝 Create Account</h2>
+                <div class="input-group">
+                    <label for="signupName">Full Name:</label>
+                    <input type="text" id="signupName" placeholder="Enter your full name" required>
+                </div>
+                <div class="input-group">
+                    <label for="signupEmail">Email:</label>
+                    <input type="email" id="signupEmail" placeholder="Enter your email" required>
+                </div>
+                <div class="input-group">
+                    <label for="signupPassword">Password:</label>
+                    <input type="password" id="signupPassword" placeholder="Create a password" required>
+                </div>
+                <div class="input-group">
+                    <label for="userRole">Account Type:</label>
+                    <select id="userRole">
+                        <option value="passenger">🧳 Passenger Account</option>
+                    </select>
+                    <small style="color: #6c757d; font-size: 0.85rem; margin-top: 5px; display: block;">
+                        For admin access, please use the login form with pre-configured admin credentials.
+                    </small>
+                </div>
+                <button type="submit" class="primary-btn">Create Account</button>
+                <p class="auth-switch">Already have an account? <a href="#" id="switchToLogin">Login here</a></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/busTracker.js"></script>
+    <script src="js/routePlanner.js"></script>
+    <script src="js/predictions.js"></script>
+    <script src="js/booking.js"></script>
+    <script>
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "demo-key",
+            authDomain: "publictrasport.firebaseapp.com",
+            projectId: "publictrasport",
+            storageBucket: "publictrasport.firebasestorage.app",
+            messagingSenderId: "962133620369",
+            appId: "1:962133620369:web:e2d91bee836938052cf130",
+            measurementId: "G-YV4V1F7Z0T"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        // Connect to Firebase emulators
+        if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+            db.useEmulator('127.0.0.1', 8188);
+            auth.useEmulator('http://127.0.0.1:9199');
+        }
+
+        // Tab functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Starting Mumbai Railway Tracker...');
+            
+            // Initialize authentication manager
+            window.authManager = new AuthManager();
+            
+            // Tab switching functionality
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tabId = btn.dataset.tab;
+                    
+                    // Remove active class from all tabs and contents
+                    tabBtns.forEach(b => b.classList.remove('active'));
+                    tabContents.forEach(c => c.classList.remove('active'));
+                    
+                    // Add active class to clicked tab and corresponding content
+                    btn.classList.add('active');
+                    document.getElementById(tabId + '-tab').classList.add('active');
+                    
+                    // Initialize tab-specific functionality
+                    if (tabId === 'tracker') {
+                        if (!window.mapInitialized) {
+                            console.log('🚊 Train Tracker tab clicked - initializing map...');
+                            initializeTracker();
+                        } else if (window.mapInstance) {
+                            // If map exists, just refresh it
+                            setTimeout(() => window.mapInstance.invalidateSize(), 100);
+                        }
+                    } else if (tabId === 'planner') {
+                        initializePlanner();
+                    } else if (tabId === 'booking') {
+                        initializeBooking();
+                    } else if (tabId === 'predictions') {
+                        initializePredictions();
+                    }
+                });
+            });
+        });
+
+        function initializeTracker() {
+            console.log('🚊 Initializing Train Tracker...');
+            
+            const mapDiv = document.getElementById('map');
+            if (!mapDiv) {
+                console.error('❌ Map container not found');
+                return;
+            }
+            
+            // Show loading state
+            mapDiv.innerHTML = `
+                <div style="
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100%;
+                    background: #f5f5f5;
+                    flex-direction: column;
+                    color: #666;
+                ">
+                    <div style="font-size: 24px; margin-bottom: 10px;">🗺️</div>
+                    <div>Loading Mumbai Railway Map...</div>
+                </div>
+            `;
+            
+            try {
+                // Check if Leaflet is available
+                if (typeof L === 'undefined') {
+                    throw new Error('Leaflet library not loaded');
+                }
+                
+                console.log('✅ Leaflet library loaded');
+                console.log('📏 Map container dimensions:', mapDiv.offsetWidth, 'x', mapDiv.offsetHeight);
+                
+                // Clear the loading message
+                mapDiv.innerHTML = '';
+                
+                // Wait a moment for DOM to be ready
+                setTimeout(() => {
+                    try {
+                        // Get user's current location
+                        if (navigator.geolocation) {
+                            navigator.geolocation.getCurrentPosition(
+                                (position) => {
+                                    const userLat = position.coords.latitude;
+                                    const userLng = position.coords.longitude;
+                                    
+                                    console.log('📍 User location found:', userLat, userLng);
+                                    
+                                    // Initialize map centered on user's location
+                                    const map = L.map('map').setView([userLat, userLng], 15);
+                                    
+                                    console.log('🗺️ Map object created');
+                                    
+                                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                        attribution: '© OpenStreetMap contributors',
+                                        maxZoom: 19
+                                    }).addTo(map);
+                                    
+                                    console.log('🌍 Tiles added to map');
+                                    
+                                    // Add user location marker
+                                    const userMarker = L.marker([userLat, userLng], {
+                                        icon: L.divIcon({
+                                            className: 'user-location-marker',
+                                            html: '<div style="background: #4285f4; width: 15px; height: 15px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"></div>',
+                                            iconSize: [21, 21],
+                                            iconAnchor: [10, 10]
+                                        })
+                                    }).addTo(map)
+                                      .bindPopup('<b>📍 Your Current Location</b>')
+                                      .openPopup();
+                                    
+                                    // Add nearby Mumbai railway stations
+                                    addMumbaiStations(map, userLat, userLng);
+                                    
+                                    // Add live train positions
+                                    startLiveTrainTracking(map);
+                                    
+                                    // Add route highlighting controls
+                                    addRouteControls(map);
+                                    
+                                    // Force map resize after a short delay
+                                    setTimeout(() => {
+                                        map.invalidateSize();
+                                        console.log('🔄 Map size invalidated');
+                                    }, 100);
+                                    
+                                    window.trainMap = map;
+                                    window.mapInitialized = true;
+                                    window.mapInstance = map;
+                                    console.log('✅ Map initialized with user location');
+                                },
+                                (error) => {
+                                    console.warn('⚠️ Could not get user location:', error.message);
+                                    // Fallback to Mumbai center if location access denied
+                                    const map = L.map('map').setView([19.0760, 72.8777], 12);
+                                    
+                                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                        attribution: '© OpenStreetMap contributors',
+                                        maxZoom: 19
+                                    }).addTo(map);
+                                    
+                                    // Add fallback location marker
+                                    L.marker([19.0760, 72.8777])
+                                        .addTo(map)
+                                        .bindPopup('<b>📍 Mumbai (Default Location)</b>')
+                                        .openPopup();
+                                    
+                                    setTimeout(() => {
+                                        map.invalidateSize();
+                                    }, 100);
+                                    
+                                    window.mapInitialized = true;
+                                    window.mapInstance = map;
+                                    console.log('✅ Map initialized with default location');
+                                }
+                            );
+                        } else {
+                            throw new Error('Geolocation is not supported by this browser');
+                        }
+                        
+                    } catch (mapError) {
+                        console.error('❌ Map creation error:', mapError);
+                        throw mapError;
+                    }
+                }, 100);
+                
+            } catch (error) {
+                console.error('❌ Map initialization error:', error);
+                mapDiv.innerHTML = `
+                    <div style="
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        height: 100%;
+                        background: #ffebee;
+                        flex-direction: column;
+                        color: #c62828;
+                        padding: 20px;
+                        text-align: center;
+                    ">
+                        <div style="font-size: 24px; margin-bottom: 10px;">❌</div>
+                        <div><strong>Map Failed to Load</strong></div>
+                        <div style="font-size: 12px; margin-top: 10px;">
+                            Error: ${error.message}<br>
+                            <button onclick="initializeTracker()" style="
+                                margin-top: 10px;
+                                padding: 8px 16px;
+                                background: #2196F3;
+                                color: white;
+                                border: none;
+                                border-radius: 4px;
+                                cursor: pointer;
+                            ">Try Again</button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Mumbai Railway Stations Database
+        const mumbaiStations = {
+            western: [
+                { name: "Churchgate", lat: 18.9340, lng: 72.8270, code: "CCG" },
+                { name: "Marine Lines", lat: 18.9430, lng: 72.8240, code: "ML" },
+                { name: "Charni Road", lat: 18.9510, lng: 72.8190, code: "CR" },
+                { name: "Grant Road", lat: 18.9640, lng: 72.8150, code: "GR" },
+                { name: "Mumbai Central", lat: 18.9690, lng: 72.8200, code: "BCT" },
+                { name: "Mahalaxmi", lat: 18.9830, lng: 72.8240, code: "MX" },
+                { name: "Lower Parel", lat: 18.9950, lng: 72.8300, code: "LP" },
+                { name: "Elphinstone Road", lat: 19.0040, lng: 72.8340, code: "EPR" },
+                { name: "Dadar", lat: 19.0180, lng: 72.8430, code: "DR" },
+                { name: "Bandra", lat: 19.0540, lng: 72.8410, code: "BA" },
+                { name: "Khar Road", lat: 19.0700, lng: 72.8370, code: "KR" },
+                { name: "Santacruz", lat: 19.0810, lng: 72.8380, code: "SC" },
+                { name: "Vile Parle", lat: 19.0970, lng: 72.8470, code: "VLP" },
+                { name: "Andheri", lat: 19.1200, lng: 72.8460, code: "AD" },
+                { name: "Jogeshwari", lat: 19.1340, lng: 72.8490, code: "JOS" },
+                { name: "Ram Mandir", lat: 19.1420, lng: 72.8510, code: "RMD" },
+                { name: "Goregaon", lat: 19.1540, lng: 72.8500, code: "GN" },
+                { name: "Malad", lat: 19.1870, lng: 72.8480, code: "MAD" },
+                { name: "Kandivali", lat: 19.2040, lng: 72.8500, code: "KNDV" },
+                { name: "Borivali", lat: 19.2300, lng: 72.8570, code: "BVI" }
+            ],
+            central: [
+                { name: "Chhatrapati Shivaji Terminus", lat: 18.9400, lng: 72.8350, code: "CST" },
+                { name: "Masjid Bunder", lat: 18.9480, lng: 72.8380, code: "MSD" },
+                { name: "Sandhurst Road", lat: 18.9590, lng: 72.8420, code: "SRA" },
+                { name: "Byculla", lat: 18.9750, lng: 72.8310, code: "BY" },
+                { name: "Chinchpokli", lat: 18.9900, lng: 72.8270, code: "CL" },
+                { name: "Currey Road", lat: 19.0000, lng: 72.8250, code: "CRD" },
+                { name: "Parel", lat: 19.0100, lng: 72.8300, code: "PR" },
+                { name: "Dadar", lat: 19.0180, lng: 72.8430, code: "DR" },
+                { name: "Matunga", lat: 19.0270, lng: 72.8560, code: "MTN" },
+                { name: "Sion", lat: 19.0430, lng: 72.8610, code: "SIN" },
+                { name: "Kurla", lat: 19.0700, lng: 72.8790, code: "CLA" },
+                { name: "Vidyavihar", lat: 19.0820, lng: 72.8970, code: "VVH" },
+                { name: "Ghatkopar", lat: 19.0860, lng: 72.9080, code: "GC" },
+                { name: "Vikhroli", lat: 19.1050, lng: 72.9250, code: "VK" },
+                { name: "Kanjurmarg", lat: 19.1290, lng: 72.9380, code: "KJMG" },
+                { name: "Bhandup", lat: 19.1430, lng: 72.9390, code: "BD" },
+                { name: "Nahur", lat: 19.1500, lng: 72.9560, code: "NHU" },
+                { name: "Mulund", lat: 19.1720, lng: 72.9560, code: "MDD" },
+                { name: "Thane", lat: 19.1870, lng: 72.9780, code: "TNA" },
+                { name: "Kalyan", lat: 19.2430, lng: 73.1290, code: "KYN" }
+            ],
+            harbour: [
+                { name: "Chhatrapati Shivaji Terminus", lat: 18.9400, lng: 72.8350, code: "CST" },
+                { name: "Dockyard Road", lat: 18.9670, lng: 72.8430, code: "DYR" },
+                { name: "Reay Road", lat: 18.9750, lng: 72.8470, code: "RRD" },
+                { name: "Cotton Green", lat: 18.9890, lng: 72.8520, code: "CTGN" },
+                { name: "Sewri", lat: 19.0020, lng: 72.8570, code: "SWR" },
+                { name: "Wadala Road", lat: 19.0170, lng: 72.8580, code: "WADI" },
+                { name: "King's Circle", lat: 19.0270, lng: 72.8590, code: "KICE" },
+                { name: "Mahim", lat: 19.0410, lng: 72.8420, code: "MM" },
+                { name: "Bandra", lat: 19.0540, lng: 72.8410, code: "BA" },
+                { name: "Khar Road", lat: 19.0700, lng: 72.8370, code: "KR" },
+                { name: "Vashi", lat: 19.0770, lng: 72.9980, code: "VASI" },
+                { name: "Sanpada", lat: 19.0650, lng: 73.0070, code: "SPD" },
+                { name: "Juinagar", lat: 19.0420, lng: 73.0260, code: "JNJ" },
+                { name: "Nerul", lat: 19.0330, lng: 73.0200, code: "NRL" },
+                { name: "Seawoods-Darave", lat: 19.0210, lng: 73.0140, code: "SWRD" },
+                { name: "Belapur CBD", lat: 19.0160, lng: 73.0370, code: "BELC" },
+                { name: "Kharghar", lat: 19.0450, lng: 73.0680, code: "KHAR" },
+                { name: "Mansarovar", lat: 19.0620, lng: 73.0890, code: "MANS" },
+                { name: "Khandeshwar", lat: 19.0700, lng: 73.1100, code: "KNDS" },
+                { name: "Panvel", lat: 19.0030, lng: 73.1200, code: "PNVL" }
+            ]
+        };
+
+        // Function to add Mumbai railway stations to map
+        function addMumbaiStations(map, userLat, userLng) {
+            console.log('🚉 Adding Mumbai railway stations...');
+            
+            const stationMarkers = [];
+            const maxDistance = 10; // km radius
+            
+            // Combine all stations
+            const allStations = [
+                ...mumbaiStations.western.map(s => ({...s, line: 'Western'})),
+                ...mumbaiStations.central.map(s => ({...s, line: 'Central'})),
+                ...mumbaiStations.harbour.map(s => ({...s, line: 'Harbour'}))
+            ];
+            
+            allStations.forEach(station => {
+                // Calculate distance from user location
+                const distance = getDistanceFromLatLonInKm(userLat, userLng, station.lat, station.lng);
+                
+                if (distance <= maxDistance) {
+                    // Generate mock next train time
+                    const nextTrainMinutes = Math.floor(Math.random() * 15) + 1;
+                    const nextTrainTime = new Date(Date.now() + nextTrainMinutes * 60000);
+                    const timeString = nextTrainTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                    
+                    // Create custom station marker
+                    const stationIcon = L.divIcon({
+                        className: 'station-marker',
+                        html: `<div style="
+                            background: ${getLineColor(station.line)};
+                            width: 12px;
+                            height: 12px;
+                            border-radius: 50%;
+                            border: 2px solid white;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                        "></div>`,
+                        iconSize: [16, 16],
+                        iconAnchor: [8, 8]
+                    });
+                    
+                    const marker = L.marker([station.lat, station.lng], { icon: stationIcon })
+                        .addTo(map)
+                        .bindPopup(`
+                            <div style="text-align: center; min-width: 180px;">
+                                <h4 style="margin: 0 0 8px 0; color: ${getLineColor(station.line)};">
+                                    🚉 ${station.name}
+                                </h4>
+                                <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
+                                    ${station.line} Line • ${station.code}
+                                </div>
+                                <div style="background: #e8f5e8; padding: 8px; border-radius: 6px; margin-bottom: 8px;">
+                                    <div style="font-weight: bold; color: #2e7d32;">Next Train</div>
+                                    <div style="font-size: 18px; color: #1b5e20;">${timeString}</div>
+                                    <div style="font-size: 12px; color: #4caf50;">in ${nextTrainMinutes} minutes</div>
+                                </div>
+                                <div style="font-size: 11px; color: #999;">
+                                    📍 ${distance.toFixed(1)} km away
+                                </div>
+                            </div>
+                        `);
+                    
+                    stationMarkers.push(marker);
+                }
+            });
+            
+            console.log(`✅ Added ${stationMarkers.length} nearby stations`);
+            window.stationMarkers = stationMarkers;
+        }
+
+        // Function to start live train tracking
+        function startLiveTrainTracking(map) {
+            console.log('🚊 Starting live train tracking...');
+            
+            const trains = generateMockTrains();
+            const trainMarkers = [];
+            
+            trains.forEach((train, index) => {
+                const trainIcon = L.divIcon({
+                    className: 'train-marker',
+                    html: `<div style="
+                        background: linear-gradient(45deg, #ff6b35, #f7931e);
+                        width: 20px;
+                        height: 12px;
+                        border-radius: 6px;
+                        border: 2px solid white;
+                        box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        color: white;
+                        font-size: 10px;
+                        font-weight: bold;
+                    ">🚊</div>`,
+                    iconSize: [24, 16],
+                    iconAnchor: [12, 8]
+                });
+                
+                const marker = L.marker([train.lat, train.lng], { icon: trainIcon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <div style="text-align: center; min-width: 200px;">
+                            <h4 style="margin: 0 0 10px 0; color: #ff6b35;">
+                                🚊 Train ${train.number}
+                            </h4>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+                                <div style="background: #f0f8ff; padding: 6px; border-radius: 4px;">
+                                    <div style="font-size: 11px; color: #666;">Speed</div>
+                                    <div style="font-weight: bold; color: #1976d2;">${train.speed} km/h</div>
+                                </div>
+                                <div style="background: #fff3e0; padding: 6px; border-radius: 4px;">
+                                    <div style="font-size: 11px; color: #666;">Direction</div>
+                                    <div style="font-weight: bold; color: #f57c00;">${train.direction}</div>
+                                </div>
+                            </div>
+                            <div style="background: #e8f5e8; padding: 8px; border-radius: 6px; margin-bottom: 8px;">
+                                <div style="font-size: 12px; color: #2e7d32; margin-bottom: 4px;">Next Stop</div>
+                                <div style="font-weight: bold; color: #1b5e20;">${train.nextStop}</div>
+                                <div style="font-size: 11px; color: #4caf50;">ETA: ${train.eta}</div>
+                            </div>
+                            <div style="font-size: 11px; color: #666;">
+                                ${train.line} Line • ${train.cars} cars
+                            </div>
+                        </div>
+                    `);
+                
+                trainMarkers.push(marker);
+                
+                // Simulate train movement
+                setInterval(() => {
+                    simulateTrainMovement(train, marker);
+                }, 5000); // Update every 5 seconds
+            });
+            
+            console.log(`✅ Added ${trainMarkers.length} live trains`);
+            window.trainMarkers = trainMarkers;
+        }
+
+        // Function to add route highlighting controls
+        function addRouteControls(map) {
+            console.log('🛤️ Adding route controls...');
+            
+            // Create route control panel
+            const routeControl = L.control({ position: 'topright' });
+            
+            routeControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'route-control');
+                div.innerHTML = `
+                    <div style="
+                        background: white;
+                        padding: 10px;
+                        border-radius: 8px;
+                        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+                        min-width: 200px;
+                    ">
+                        <h4 style="margin: 0 0 10px 0; color: #333;">🛤️ Route Highlighter</h4>
+                        <select id="routeSelector" style="
+                            width: 100%;
+                            padding: 6px;
+                            border: 1px solid #ddd;
+                            border-radius: 4px;
+                            margin-bottom: 8px;
+                        ">
+                            <option value="">Select a route</option>
+                            <option value="western">Western Line</option>
+                            <option value="central">Central Line</option>
+                            <option value="harbour">Harbour Line</option>
+                        </select>
+                        <button id="highlightRoute" style="
+                            width: 100%;
+                            padding: 8px;
+                            background: #2196f3;
+                            color: white;
+                            border: none;
+                            border-radius: 4px;
+                            cursor: pointer;
+                        ">Highlight Route</button>
+                    </div>
+                `;
+                return div;
+            };
+            
+            routeControl.addTo(map);
+            
+            // Add event listener for route highlighting
+            setTimeout(() => {
+                const highlightBtn = document.getElementById('highlightRoute');
+                const routeSelector = document.getElementById('routeSelector');
+                
+                if (highlightBtn && routeSelector) {
+                    highlightBtn.addEventListener('click', () => {
+                        const selectedRoute = routeSelector.value;
+                        if (selectedRoute) {
+                            highlightTrainRoute(map, selectedRoute);
+                        }
+                    });
+                }
+            }, 100);
+        }
+
+        // Helper functions
+        function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Radius of the earth in km
+            const dLat = deg2rad(lat2-lat1);  
+            const dLon = deg2rad(lon2-lon1); 
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * 
+                Math.sin(dLon/2) * Math.sin(dLon/2); 
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+            const d = R * c;
+            return d;
+        }
+
+        function deg2rad(deg) {
+            return deg * (Math.PI/180);
+        }
+
+        function getLineColor(line) {
+            const colors = {
+                'Western': '#e91e63',
+                'Central': '#2196f3', 
+                'Harbour': '#4caf50'
+            };
+            return colors[line] || '#666';
+        }
+
+        function generateMockTrains() {
+            return [
+                { 
+                    number: "WR-1234", 
+                    lat: 19.0542, lng: 72.8410, 
+                    speed: Math.floor(Math.random() * 40) + 20,
+                    direction: "Virar",
+                    nextStop: "Khar Road",
+                    eta: "3 min",
+                    line: "Western",
+                    cars: 12
+                },
+                { 
+                    number: "CR-5678", 
+                    lat: 19.0700, lng: 72.8790, 
+                    speed: Math.floor(Math.random() * 40) + 20,
+                    direction: "Kalyan",
+                    nextStop: "Vidyavihar", 
+                    eta: "5 min",
+                    line: "Central",
+                    cars: 9
+                },
+                { 
+                    number: "HR-9012", 
+                    lat: 19.0330, lng: 73.0200, 
+                    speed: Math.floor(Math.random() * 40) + 20,
+                    direction: "Panvel",
+                    nextStop: "Seawoods",
+                    eta: "2 min", 
+                    line: "Harbour",
+                    cars: 12
+                }
+            ];
+        }
+
+        function simulateTrainMovement(train, marker) {
+            // Simple simulation - move train slightly
+            const latOffset = (Math.random() - 0.5) * 0.001;
+            const lngOffset = (Math.random() - 0.5) * 0.001;
+            
+            train.lat += latOffset;
+            train.lng += lngOffset;
+            train.speed = Math.floor(Math.random() * 40) + 20;
+            
+            marker.setLatLng([train.lat, train.lng]);
+        }
+
+        function highlightTrainRoute(map, routeLine) {
+            // Clear existing route polylines
+            if (window.currentRoute) {
+                map.removeLayer(window.currentRoute);
+            }
+            
+            const stations = mumbaiStations[routeLine];
+            if (!stations) return;
+            
+            // Create polyline for the route
+            const routeCoords = stations.map(station => [station.lat, station.lng]);
+            
+            const polyline = L.polyline(routeCoords, {
+                color: getLineColor(routeLine.charAt(0).toUpperCase() + routeLine.slice(1)),
+                weight: 4,
+                opacity: 0.8,
+                dashArray: '10, 5'
+            }).addTo(map);
+            
+            // Fit map to show entire route
+            map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+            
+            window.currentRoute = polyline;
+            
+            showNotification(`${routeLine.charAt(0).toUpperCase() + routeLine.slice(1)} Line route highlighted!`, 'success');
+        }
+
+        function initializePlanner() {
+            console.log('🗺️ Initializing Route Planner...');
+            
+            // Check if elements exist
+            const planRouteBtn = document.getElementById('planRouteBtn');
+            const fromLocation = document.getElementById('fromLocation');
+            const toLocation = document.getElementById('toLocation');
+            
+            console.log('Route planner elements found:', {
+                planRouteBtn: !!planRouteBtn,
+                fromLocation: !!fromLocation,
+                toLocation: !!toLocation
+            });
+            
+            // Mumbai railway stations for suggestions
+            const mumbaiStations = [
+                'Chhatrapati Shivaji Terminus (CST)', 'Dadar', 'Bandra', 'Andheri', 'Borivali',
+                'Thane', 'Kalyan', 'Dombivli', 'Ambarnath', 'Badlapur',
+                'Mumbai Central', 'Byculla', 'Parel', 'Kurla', 'Ghatkopar',
+                'Mulund', 'Nahur', 'Bhandup', 'Kanjurmarg', 'Vikhroli',
+                'Santacruz', 'Vile Parle', 'Jogeshwari', 'Goregaon', 'Malad',
+                'Kandivali', 'Dahisar', 'Churchgate', 'Marine Lines', 'Charni Road',
+                'Grant Road', 'Mumbai Central', 'Mahalakshmi', 'Lower Parel'
+            ];
+
+            // Note: Button now uses onclick attribute in HTML
+            console.log('✅ Route planner initialized with onclick handler');
+
+            // Add autocomplete functionality
+            setupAutocomplete('fromLocation', mumbaiStations);
+            setupAutocomplete('toLocation', mumbaiStations);
+        }
+
+        function setupAutocomplete(inputId, stations) {
+            const input = document.getElementById(inputId);
+            const suggestionsDiv = document.getElementById(inputId.replace('Location', 'Suggestions'));
+            
+            if (!input || !suggestionsDiv) return;
+
+            input.addEventListener('input', function() {
+                const value = this.value.toLowerCase().trim();
+                suggestionsDiv.innerHTML = '';
+                
+                if (value.length < 2) {
+                    suggestionsDiv.style.display = 'none';
+                    return;
+                }
+
+                const matches = stations.filter(station => 
+                    station.toLowerCase().includes(value)
+                ).slice(0, 5);
+
+                if (matches.length > 0) {
+                    suggestionsDiv.style.display = 'block';
+                    matches.forEach(station => {
+                        const div = document.createElement('div');
+                        div.className = 'suggestion-item';
+                        div.textContent = station;
+                        div.addEventListener('click', () => {
+                            input.value = station;
+                            suggestionsDiv.style.display = 'none';
+                        });
+                        suggestionsDiv.appendChild(div);
+                    });
+                } else {
+                    suggestionsDiv.style.display = 'none';
+                }
+            });
+
+            // Hide suggestions when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!input.contains(e.target) && !suggestionsDiv.contains(e.target)) {
+                    suggestionsDiv.style.display = 'none';
+                }
+            });
+        }
+
+        function handlePlanRoute() {
+            console.log('🚊 Plan Route button clicked!');
+            
+            const fromLocation = document.getElementById('fromLocation').value.trim();
+            const toLocation = document.getElementById('toLocation').value.trim();
+            
+            console.log('From:', fromLocation, 'To:', toLocation);
+
+            if (!fromLocation || !toLocation) {
+                showNotification('Please enter both starting point and destination', 'error');
+                return;
+            }
+
+            if (fromLocation.toLowerCase() === toLocation.toLowerCase()) {
+                showNotification('Starting point and destination cannot be the same', 'error');
+                return;
+            }
+
+            // Show loading state in both route info and map areas
+            const routeInfo = document.getElementById('routeInfo');
+            const routeMapContainer = document.querySelector('.route-map-container');
+            const noRouteMessage = document.getElementById('noRouteMessage');
+            
+            if (noRouteMessage) noRouteMessage.style.display = 'none';
+            
+            if (routeInfo) {
+                routeInfo.style.display = 'block';
+                routeInfo.innerHTML = `
+                    <div style="text-align: center; padding: 40px;">
+                        <div style="font-size: 48px; margin-bottom: 20px; animation: spin 1s linear infinite;">🔄</div>
+                        <h3>Finding Best Routes...</h3>
+                        <p>Analyzing connections from ${fromLocation} to ${toLocation}</p>
+                    </div>
+                    <style>
+                        @keyframes spin {
+                            0% { transform: rotate(0deg); }
+                            100% { transform: rotate(360deg); }
+                        }
+                    </style>
+                `;
+            }
+            
+            if (routeMapContainer) {
+                const routeMap = document.getElementById('routeMap');
+                if (routeMap) {
+                    routeMap.innerHTML = `
+                        <div style="display: flex; align-items: center; justify-content: center; height: 100%; background: #f5f5f5;">
+                            <div style="text-align: center; color: #666;">
+                                <div style="font-size: 32px; margin-bottom: 15px;">🗺️</div>
+                                <div style="font-weight: 600;">Preparing Route Map...</div>
+                                <div style="font-size: 14px; margin-top: 5px;">Please wait</div>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            // Simulate route planning (replace with actual API call)
+            setTimeout(() => {
+                try {
+                    console.log('⏰ Timeout executed, generating routes...');
+                    const routes = generateMockRoutes(fromLocation, toLocation);
+                    console.log('✅ Generated routes:', routes);
+                    
+                    if (!routes || routes.length === 0) {
+                        throw new Error('No routes generated');
+                    }
+                    
+                    console.log('🎯 About to call displayRoutes...');
+                    displayRoutes(routes, fromLocation, toLocation);
+                    console.log('✅ displayRoutes called successfully');
+                    
+                    showNotification(`Found ${routes.length} route options!`, 'success');
+                } catch (error) {
+                    console.error('❌ Route planning error:', error);
+                    showNotification('Failed to find routes. Please try again.', 'error');
+                    
+                    // Show fallback message
+                    const routeResults = document.getElementById('routeResults');
+                    if (routeResults) {
+                        routeResults.innerHTML = `
+                            <div style="text-align: center; padding: 40px; color: #c62828;">
+                                <div style="font-size: 48px; margin-bottom: 20px;">❌</div>
+                                <h3>Route Planning Failed</h3>
+                                <p>Unable to find routes from ${fromLocation} to ${toLocation}</p>
+                                <button onclick="handlePlanRoute()" style="margin-top: 15px; padding: 10px 20px; background: #2196f3; color: white; border: none; border-radius: 6px; cursor: pointer;">Try Again</button>
+                            </div>
+                        `;
+                    }
+                }
+            }, 2000);
+        }
+
+        function generateMockRoutes(from, to) {
+            return [
+                {
+                    id: 1,
+                    duration: '35 min',
+                    fare: '₹15',
+                    transfers: 0,
+                    line: 'Western Line',
+                    trains: [`${from} → ${to}`],
+                    departure: '10:15 AM',
+                    arrival: '10:50 AM'
+                },
+                {
+                    id: 2,
+                    duration: '42 min',
+                    fare: '₹15',
+                    transfers: 1,
+                    line: 'Via Central Line',
+                    trains: [`${from} → Dadar`, `Dadar → ${to}`],
+                    departure: '10:20 AM',
+                    arrival: '11:02 AM'
+                },
+                {
+                    id: 3,
+                    duration: '38 min',
+                    fare: '₹20',
+                    transfers: 0,
+                    line: 'Express Service',
+                    trains: [`${from} → ${to} (Express)`],
+                    departure: '10:30 AM',
+                    arrival: '11:08 AM'
+                }
+            ];
+        }
+
+        function displayRoutes(routes, from, to) {
+            console.log('📊 Displaying route directions...', { routes, from, to });
+            
+            // Get route results container
+            const routeResults = document.getElementById('routeResults');
+            if (!routeResults) {
+                console.error('❌ Route results container not found - ID: routeResults');
+                return;
+            }
+            
+            // Store routes globally for map functionality
+            window.currentRoutes = routes;
+            window.currentFromTo = { from, to };
+            
+            // Display directions-first view
+            const routeCardsHTML = routes.map((route, index) => {
+                return generateRouteCard(route, index, from, to);
+            }).join('');
+            
+            routeResults.innerHTML = `
+                <div class="route-display-simple">
+                    <div class="route-directions">
+                        <div class="route-header-section">
+                            <div class="route-title">
+                                <h3>🚊 ${from} → ${to}</h3>
+                                <p>Found ${routes.length} route options • <span style="color: #667eea;">Best routes for your journey</span></p>
+                            </div>
+                            <button class="map-toggle-btn" onclick="showRouteMap()">
+                                🗺️ Show on Map
+                            </button>
+                        </div>
+                        
+                        <div class="routes-list">
+                            ${routeCardsHTML}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            console.log('✅ Route directions displayed successfully');
+        }
+        
+        function generateRouteCard(route, index, from, to) {
+            if (!route) {
+                console.error('❌ Route is null/undefined for index:', index);
+                return '<div class="route-card error">Route data missing</div>';
+            }
+            
+            const isRecommended = index === 0;
+            const transfersText = route.transfers === 0 ? 'Direct Route' : `${route.transfers} Transfer${route.transfers > 1 ? 's' : ''}`;
+            const timeOfDay = new Date().getHours();
+            const crowdLevel = timeOfDay >= 8 && timeOfDay <= 10 || timeOfDay >= 17 && timeOfDay <= 20 ? 'High' : 'Moderate';
+            
+            return `
+                <div class="route-card ${isRecommended ? 'recommended' : ''}" data-route-index="${index}">
+                    ${isRecommended ? '<div class="recommended-badge">⭐ Recommended</div>' : ''}
+                    
+                    <div class="route-main-info">
+                        <div class="route-timing">
+                            <div class="time-section">
+                                <span class="departure-time">${route.departure}</span>
+                                <span class="station-name">${from}</span>
+                            </div>
+                            <div class="journey-path">
+                                <div class="duration">${route.duration}</div>
+                                <div class="route-line-indicator">
+                                    <div class="line-dot start"></div>
+                                    <div class="line-path ${route.transfers > 0 ? 'with-transfer' : ''}"></div>
+                                    <div class="line-dot end"></div>
+                                </div>
+                                <div class="transfers-info">${transfersText}</div>
+                            </div>
+                            <div class="time-section">
+                                <span class="arrival-time">${route.arrival}</span>
+                                <span class="station-name">${to}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="route-details-section">
+                            <div class="detail-item">
+                                <span class="detail-label">Line:</span>
+                                <span class="detail-value route-line-name">${route.line}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Fare:</span>
+                                <span class="detail-value fare-amount">${route.fare}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Crowd:</span>
+                                <span class="detail-value crowd-level ${crowdLevel.toLowerCase()}">${crowdLevel}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="route-directions-detail">
+                        <h4>📍 Step-by-step directions:</h4>
+                        <ol class="direction-steps">
+                            ${generateDirectionSteps(route, from, to).map(step => `
+                                <li class="direction-step">
+                                    <span class="step-icon">${step.icon}</span>
+                                    <span class="step-text">${step.text}</span>
+                                    ${step.time ? `<span class="step-time">${step.time}</span>` : ''}
+                                </li>
+                            `).join('')}
+                        </ol>
+                    </div>
+                    
+                    <div class="route-actions">
+                        <button class="select-route-btn primary" onclick="selectRouteForBooking(${index})">
+                            📱 Select & Book This Route
+                        </button>
+                        <button class="route-detail-btn secondary" onclick="toggleRouteDetails(${index})">
+                            ℹ️ More Details
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function generateDirectionSteps(route, from, to) {
+            const steps = [];
+            
+            // Starting step
+            steps.push({
+                icon: '🚶‍♂️',
+                text: `Walk to ${from} station`,
+                time: '2-3 min'
+            });
+            
+            // Board train step
+            steps.push({
+                icon: '🚊',
+                text: `Board ${route.line} train towards ${route.direction || (route.trains[0].includes('Express') ? 'Express service' : 'destination')}`,
+                time: route.departure
+            });
+            
+            // Transfer step if needed
+            if (route.transfers > 0) {
+                steps.push({
+                    icon: '🔄',
+                    text: `Change trains at Dadar station - Platform change required`,
+                    time: '3-5 min'
+                });
+                
+                steps.push({
+                    icon: '🚊',
+                    text: `Board connecting train to ${to}`,
+                    time: ''
+                });
+            }
+            
+            // Arrival step
+            steps.push({
+                icon: '🎯',
+                text: `Arrive at ${to} station`,
+                time: route.arrival
+            });
+            
+            // Exit step
+            steps.push({
+                icon: '🚶‍♂️',
+                text: `Exit station and reach your destination`,
+                time: '2-3 min'
+            });
+            
+            return steps;
+        }
+        
+        function showRouteMap() {
+            if (!window.currentRoutes || !window.currentFromTo) {
+                showNotification('No routes data available for map', 'error');
+                return;
+            }
+            
+            console.log('🗺️ Showing route map...');
+            
+            const routeResults = document.getElementById('routeResults');
+            if (!routeResults) return;
+            
+            // Create map container
+            routeResults.innerHTML = `
+                <div class="route-map-container">
+                    <div class="map-header">
+                        <h3>🗺️ Route Map - ${window.currentFromTo.from} → ${window.currentFromTo.to}</h3>
+                        <button class="secondary-btn" onclick="showRouteDirections()">📋 Back to Directions</button>
+                    </div>
+                    <div id="route-map" class="route-map"></div>
+                </div>
+            `;
+            
+            // Initialize map after DOM is updated
+            setTimeout(() => {
+                initializeRouteMapView();
+            }, 100);
+        }
+        
+        function showRouteDirections() {
+            if (window.currentRoutes && window.currentFromTo) {
+                displayRoutes(window.currentRoutes, window.currentFromTo.from, window.currentFromTo.to);
+            }
+        }
+        
+        function initializeRouteMapView() {
+            if (!window.currentRoutes || !window.currentFromTo) return;
+            
+            // Initialize Leaflet map
+            const mapContainer = document.getElementById('route-map');
+            if (!mapContainer) return;
+            
+            const map = L.map('route-map').setView([19.0760, 72.8777], 12);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+            
+            // Find station coordinates
+            const fromStation = findStationCoords(window.currentFromTo.from);
+            const toStation = findStationCoords(window.currentFromTo.to);
+            
+            if (fromStation && toStation) {
+                // Add station markers
+                const startIcon = L.divIcon({
+                    className: 'station-marker start',
+                    html: `<div style="background: #4CAF50; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px;">S</div>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                
+                const endIcon = L.divIcon({
+                    className: 'station-marker end',
+                    html: `<div style="background: #f44336; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px;">E</div>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                
+                L.marker([fromStation.lat, fromStation.lng], { icon: startIcon })
+                    .addTo(map)
+                    .bindPopup(`<b>🚀 ${window.currentFromTo.from}</b><br>Starting station`);
+                
+                L.marker([toStation.lat, toStation.lng], { icon: endIcon })
+                    .addTo(map)
+                    .bindPopup(`<b>🎯 ${window.currentFromTo.to}</b><br>Destination station`);
+                
+                // Draw route line for the first (recommended) route
+                if (window.currentRoutes[0]) {
+                    drawRouteOnMap(map, fromStation, toStation, window.currentRoutes[0]);
+                }
+                
+                // Fit map to show both stations
+                const bounds = L.latLngBounds([
+                    [fromStation.lat, fromStation.lng],
+                    [toStation.lat, toStation.lng]
+                ]);
+                map.fitBounds(bounds, { padding: [20, 20] });
+            }
+            
+            window.routeMapInstance = map;
+        }
+        
+        function toggleRouteDetails(index) {
+            const detailsElement = document.querySelector(`[data-route-index="${index}"] .route-directions-detail`);
+            const buttonElement = document.querySelector(`[data-route-index="${index}"] .route-detail-btn`);
+            
+            if (detailsElement) {
+                const isVisible = detailsElement.style.display === 'block';
+                detailsElement.style.display = isVisible ? 'none' : 'block';
+                
+                if (buttonElement) {
+                    buttonElement.textContent = isVisible ? 'ℹ️ More Details' : '❌ Hide Details';
+                }
+            }
+        }
+        
+        function selectRouteForBooking(routeIndex) {
+            if (window.currentRoutes && window.currentRoutes[routeIndex]) {
+                const selectedRoute = window.currentRoutes[routeIndex];
+                window.selectedRoute = selectedRoute;
+                
+                showNotification(`Route selected: ${selectedRoute.line} - ${selectedRoute.duration}`, 'success');
+                
+                // Switch to booking tab after a short delay
+                setTimeout(() => {
+                    document.querySelector('[data-tab="booking"]').click();
+                }, 1500);
+            }
+        }
+        
+        function toggleRouteDetails(routeIndex) {
+            const routeCard = document.querySelector(`[data-route-index="${routeIndex}"]`);
+            if (routeCard) {
+                const detailsSection = routeCard.querySelector('.route-directions-detail');
+                if (detailsSection) {
+                    const isVisible = detailsSection.style.display !== 'none';
+                    detailsSection.style.display = isVisible ? 'none' : 'block';
+                    
+                    const button = routeCard.querySelector('.route-detail-btn');
+                    if (button) {
+                        button.textContent = isVisible ? 'ℹ️ More Details' : '📋 Less Details';
+                    }
+                }
+            }
+        }
+
+        function initializeRouteMap(from, to, routes) {
+            console.log('🗺️ Initializing route map...');
+            
+            const routeMapDiv = document.getElementById('routeMap');
+            if (!routeMapDiv) {
+                console.error('Route map container not found');
+                return;
+            }
+            
+            try {
+                // Clear any existing map
+                if (window.routeMapInstance) {
+                    window.routeMapInstance.remove();
+                }
+                
+                // Find coordinates for from and to stations
+                const fromStation = findStationCoords(from);
+                const toStation = findStationCoords(to);
+                
+                if (!fromStation || !toStation) {
+                    routeMapDiv.innerHTML = `
+                        <div style="display: flex; align-items: center; justify-content: center; height: 300px; background: #f5f5f5; border-radius: 8px;">
+                            <div style="text-align: center; color: #666;">
+                                <div style="font-size: 24px;">🗺️</div>
+                                <div>Map visualization available for recognized stations</div>
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Create map centered between from and to stations
+                const centerLat = (fromStation.lat + toStation.lat) / 2;
+                const centerLng = (fromStation.lng + toStation.lng) / 2;
+                
+                const routeMap = L.map('routeMap').setView([centerLat, centerLng], 12);
+                
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(routeMap);
+                
+                // Add markers for from and to stations
+                const fromIcon = L.divIcon({
+                    className: 'route-station-marker',
+                    html: `<div style="background: #4caf50; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">A</div>`,
+                    iconSize: [26, 26],
+                    iconAnchor: [13, 13]
+                });
+                
+                const toIcon = L.divIcon({
+                    className: 'route-station-marker',
+                    html: `<div style="background: #f44336; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">B</div>`,
+                    iconSize: [26, 26],
+                    iconAnchor: [13, 13]
+                });
+                
+                L.marker([fromStation.lat, fromStation.lng], { icon: fromIcon })
+                    .addTo(routeMap)
+                    .bindPopup(`<b>📍 ${from}</b><br>Starting Point`);
+                
+                L.marker([toStation.lat, toStation.lng], { icon: toIcon })
+                    .addTo(routeMap)
+                    .bindPopup(`<b>🎯 ${to}</b><br>Destination`);
+                
+                // Draw route line for the selected route (default: first route)
+                drawRouteOnMap(routeMap, fromStation, toStation, routes[0]);
+                
+                window.routeMapInstance = routeMap;
+                
+                // Force map resize
+                setTimeout(() => {
+                    routeMap.invalidateSize();
+                }, 100);
+                
+            } catch (error) {
+                console.error('Route map initialization error:', error);
+                routeMapDiv.innerHTML = `
+                    <div style="display: flex; align-items: center; justify-content: center; height: 300px; background: #ffebee; border-radius: 8px;">
+                        <div style="text-align: center; color: #c62828;">
+                            <div style="font-size: 24px;">❌</div>
+                            <div>Failed to load route map</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function findStationCoords(stationName) {
+            // Search through all station databases
+            const allStations = [
+                ...mumbaiStations.western,
+                ...mumbaiStations.central,
+                ...mumbaiStations.harbour
+            ];
+            
+            // First try exact match
+            let station = allStations.find(s => 
+                s.name.toLowerCase() === stationName.toLowerCase() ||
+                s.name.toLowerCase().includes(stationName.toLowerCase()) ||
+                stationName.toLowerCase().includes(s.name.toLowerCase())
+            );
+            
+            // If no exact match, try partial match
+            if (!station) {
+                station = allStations.find(s => {
+                    const searchName = stationName.toLowerCase().replace(/\s*\([^)]*\)/g, '').trim();
+                    const stationSimpleName = s.name.toLowerCase().replace(/\s*\([^)]*\)/g, '').trim();
+                    return stationSimpleName.includes(searchName) || searchName.includes(stationSimpleName);
+                });
+            }
+            
+            return station;
+        }
+
+        function drawRouteOnMap(map, fromStation, toStation, route) {
+            // Create a simple route line
+            const routeCoords = [
+                [fromStation.lat, fromStation.lng],
+                [toStation.lat, toStation.lng]
+            ];
+            
+            const routeLine = L.polyline(routeCoords, {
+                color: route.transfers === 0 ? '#4caf50' : '#ff9800',
+                weight: 4,
+                opacity: 0.8,
+                dashArray: route.line.includes('Express') ? '10, 5' : null
+            }).addTo(map);
+            
+            // Add mid-point marker if there are transfers
+            if (route.transfers > 0) {
+                const midLat = (fromStation.lat + toStation.lat) / 2;
+                const midLng = (fromStation.lng + toStation.lng) / 2;
+                
+                const transferIcon = L.divIcon({
+                    className: 'transfer-marker',
+                    html: `<div style="background: #ff9800; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+                
+                L.marker([midLat, midLng], { icon: transferIcon })
+                    .addTo(map)
+                    .bindPopup(`<b>🔄 Transfer Point</b><br>Change trains here`);
+            }
+            
+            window.currentRouteLine = routeLine;
+        }
+
+        function selectRoute(routeIndex) {
+            console.log('Selecting route:', routeIndex);
+            
+            // Update UI to show selected route
+            document.querySelectorAll('.route-card').forEach((card, index) => {
+                if (index === routeIndex) {
+                    card.classList.add('selected');
+                } else {
+                    card.classList.remove('selected');
+                }
+            });
+            
+            // Update map to show selected route
+            if (window.routeMapInstance && window.currentRoutes) {
+                const route = window.currentRoutes[routeIndex];
+                const fromLocation = document.getElementById('fromLocation').value.trim();
+                const toLocation = document.getElementById('toLocation').value.trim();
+                
+                const fromStation = findStationCoords(fromLocation);
+                const toStation = findStationCoords(toLocation);
+                
+                // Remove existing route line
+                if (window.currentRouteLine) {
+                    window.routeMapInstance.removeLayer(window.currentRouteLine);
+                }
+                
+                // Draw new route line
+                if (fromStation && toStation) {
+                    drawRouteOnMap(window.routeMapInstance, fromStation, toStation, route);
+                }
+                
+                showNotification(`Route ${routeIndex + 1} selected - ${route.line}`, 'success');
+            }
+            
+            // Store selected route for booking
+            window.selectedRoute = window.currentRoutes[routeIndex];
+        }
+
+        function initializeBooking() {
+            console.log('🎫 Initializing Booking System...');
+            // Booking functionality will be handled by booking.js
+        }
+
+        function initializePredictions() {
+            console.log('📊 Initializing Predictions...');
+            
+            const getPredictionsBtn = document.getElementById('getPredictionsBtn');
+            const resultsContainer = document.getElementById('predictionResults');
+            
+            console.log('Predictions button found:', !!getPredictionsBtn);
+            console.log('Results container found:', !!resultsContainer);
+            
+            if (getPredictionsBtn) {
+                getPredictionsBtn.addEventListener('click', handleGetPredictions);
+                console.log('Event listener added to predictions button');
+            } else {
+                console.error('getPredictionsBtn not found!');
+            }
+        }
+        
+        function handleGetPredictions() {
+            console.log('🔮 GET AI PREDICTIONS button clicked!');
+            
+            const routeSelect = document.getElementById('predictionRoute');
+            const predictionType = document.querySelector('input[name="predictionType"]:checked');
+            const resultsContainer = document.getElementById('predictionResults');
+            
+            console.log('Elements found:', {
+                routeSelect: !!routeSelect,
+                predictionType: !!predictionType,
+                resultsContainer: !!resultsContainer
+            });
+            
+            if (!routeSelect || !predictionType) {
+                console.log('Missing required elements!');
+                showNotification('Please select a route and prediction type', 'warning');
+                return;
+            }
+            
+            const selectedRoute = routeSelect.value;
+            const selectedType = predictionType.value;
+            
+            console.log('Selected values:', { selectedRoute, selectedType });
+            
+            // Show loading state
+            resultsContainer.innerHTML = `
+                <div style="text-align: center; padding: 40px;">
+                    <div style="
+                        width: 40px; 
+                        height: 40px; 
+                        border: 4px solid #f3f3f3; 
+                        border-top: 4px solid #667eea; 
+                        border-radius: 50%; 
+                        animation: spin 1s linear infinite; 
+                        margin: 0 auto 20px auto;
+                    "></div>
+                    <p style="color: #667eea; font-weight: 600;">🤖 AI is analyzing ${selectedRoute} data...</p>
+                    <p style="color: #6c757d; font-size: 0.9rem;">This may take a few seconds</p>
+                </div>
+                <style>
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                </style>
+            `;
+            
+            // Simulate AI prediction with realistic delay
+            setTimeout(() => {
+                displayPredictionResults(selectedRoute, selectedType);
+            }, 2500);
+        }
+        
+        function displayPredictionResults(route, type) {
+            const resultsContainer = document.getElementById('predictionResults');
+            
+            // Generate realistic mock predictions
+            const predictions = generateMockPredictions(route, type);
+            
+            resultsContainer.innerHTML = `
+                <div class="predictions-list">
+                    ${predictions.map(prediction => `
+                        <div class="prediction-card">
+                            <div class="prediction-header">
+                                <span class="prediction-route">${prediction.route}</span>
+                                <span class="prediction-accuracy">${prediction.accuracy}% Accurate</span>
+                            </div>
+                            <div class="prediction-content">
+                                ${prediction.metrics.map(metric => `
+                                    <div class="prediction-metric">
+                                        <span class="metric-value">${metric.value}</span>
+                                        <div class="metric-label">${metric.label}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div style="margin-top: 15px; color: #6c757d; font-size: 0.9rem; line-height: 1.5;">
+                                <strong style="color: #667eea;">🧠 AI Analysis:</strong> ${prediction.analysis}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            showNotification(`AI predictions generated for ${route}`, 'success');
+        }
+        
+        function generateMockPredictions(route, type) {
+            const baseMetrics = {
+                delay: [
+                    { value: '2-4 min', label: 'Expected Delay' },
+                    { value: 'Medium', label: 'Traffic Impact' },
+                    { value: '85%', label: 'On-Time Probability' }
+                ],
+                crowd: [
+                    { value: 'Moderate', label: 'Current Crowd Level' },
+                    { value: '70%', label: 'Seat Availability' },
+                    { value: 'Peak Hours', label: 'Rush Status' }
+                ],
+                eta: [
+                    { value: '12 min', label: 'Next Train' },
+                    { value: '18 min', label: 'Less Crowded Train' },
+                    { value: '25 min', label: 'Express Service' }
+                ]
+            };
+            
+            const analyses = {
+                delay: 'Current weather conditions and ongoing signal maintenance may cause slight delays. Alternative routes via Harbour Line are available with better punctuality.',
+                crowd: 'Peak hour traffic detected. Consider taking trains after 10:30 AM or before 8:00 AM for significantly better comfort and seat availability.',
+                eta: 'Real-time GPS tracking shows trains running close to schedule with minor variations due to passenger loading times at major stations.'
+            };
+            
+            return [
+                {
+                    route: route,
+                    accuracy: Math.floor(Math.random() * 10) + 85, // 85-95%
+                    metrics: baseMetrics[type],
+                    analysis: analyses[type]
+                }
+            ];
+        }
+
+        // Notification system
+        function showNotification(message, type = 'info') {
+            // Create notification element if it doesn't exist
+            let notificationContainer = document.getElementById('notifications');
+            if (!notificationContainer) {
+                notificationContainer = document.createElement('div');
+                notificationContainer.id = 'notifications';
+                notificationContainer.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    z-index: 10000;
+                `;
+                document.body.appendChild(notificationContainer);
+            }
+
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                background: ${type === 'success' ? '#4CAF50' : type === 'error' ? '#f44336' : '#2196F3'};
+                color: white;
+                padding: 12px 20px;
+                margin-bottom: 10px;
+                border-radius: 4px;
+                box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+                animation: slideIn 0.3s ease-out;
+            `;
+            notification.textContent = message;
+
+            notificationContainer.appendChild(notification);
+
+            // Remove notification after 3 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Add CSS animation for notifications
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
+
+
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/booking.js"></script>
+</body>
+</html>

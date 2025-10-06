@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<h        <header class="header">
+            <div class="header-top">
+                <h1>🚊 Mumbai Railway Tracker</h1>
+                <div class="user-section">
+                    <div id="userProfile" class="user-profile" style="display: none;">
+                        <span id="userName"></span>
+                        <button id="logoutBtn" class="auth-btn">Logout</button>
+                    </div>
+                    <div id="authButtons" class="auth-buttons">
+                        <button id="loginBtn" class="auth-btn">🔐 Login</button>
+                        <button id="signupBtn" class="auth-btn signup-btn">📝 Sign Up</button>
+                    </div>
+                </div>
+            </div>
+            <div class="search-container">
+                <div class="input-group">
+                    <label for="boardingInput">📍 Boarding Point:</label>
+                    <input type="text" id="boardingInput" placeholder="e.g., CSMT, Dadar, Andheri..." />
+                </div>
+                <div class="input-group">
+                    <label for="dropoffInput">🎯 Drop-off Point:</label>
+                    <input type="text" id="dropoffInput" placeholder="e.g., Bandra, Thane, Borivali..." />
+                </div>
+                <button id="searchBtn">🔍 Find Route</button>
+            </div>
+        </header>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Transport Tracker</title>
+    <link rel="stylesheet" href="css/passenger.css">
+    <!-- Leaflet CSS and JS for OpenStreetMap -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-auth-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <h1>🚌 Transport Tracker</h1>
+            <div class="search-container">
+                <div class="input-group">
+                    <label for="boardingInput">📍 Boarding Point:</label>
+                    <input type="text" id="boardingInput" placeholder="Enter boarding location..." />
+                </div>
+                <div class="input-group">
+                    <label for="dropoffInput">🎯 Drop-off Point:</label>
+                    <input type="text" id="dropoffInput" placeholder="Enter destination..." />
+                </div>
+                <button id="searchBtn">🔍 Find Route</button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="map-section">
+                <div id="map" class="map-container"></div>
+                <div class="map-controls">
+                    <button id="locateBtn" class="control-btn">📍 My Location</button>
+                    <button id="refreshBtn" class="control-btn">🔄 Refresh</button>
+                </div>
+            </div>
+
+            <div class="info-panel">
+                <div class="nearby-buses">
+                    <h3>Nearby Buses</h3>
+                    <div id="busList" class="bus-list"></div>
+                </div>
+
+                <div class="route-info">
+                    <h3>Route Information</h3>
+                    <div id="routeDetails" class="route-details"></div>
+                </div>
+
+                <div class="predictions">
+                    <h3>ETA Predictions</h3>
+                    <div id="etaPredictions" class="eta-list"></div>
+                </div>
+            </div>
+        </main>
+
+        <div class="notifications" id="notifications"></div>
+    </div>
+
+    <script src="js/busTracker.js"></script>
+    <script src="js/routePlanner.js"></script>
+    <script src="js/predictions.js"></script>
+    <script>
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "demo-key",
+            authDomain: "publictrasport.firebaseapp.com",
+            projectId: "publictrasport",
+            storageBucket: "publictrasport.firebasestorage.app",
+            messagingSenderId: "962133620369",
+            appId: "1:962133620369:web:e2d91bee836938052cf130",
+            measurementId: "G-YV4V1F7Z0T"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Connect to Firebase emulators
+        if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+            db.useEmulator('127.0.0.1', 8188);
+        }
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Starting app initialization...');
+            
+            // Add loading indicator
+            const mapDiv = document.getElementById('map');
+            mapDiv.innerHTML = `
+                <div style="
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100%;
+                    background: #f5f5f5;
+                    flex-direction: column;
+                    color: #666;
+                ">
+                    <div style="font-size: 24px; margin-bottom: 10px;">🗺️</div>
+                    <div>Loading map...</div>
+                </div>
+            `;
+            
+            try {
+                // Check if Leaflet is available
+                if (typeof L === 'undefined') {
+                    throw new Error('Leaflet library not loaded');
+                }
+                
+                console.log('✅ Leaflet library loaded');
+                initializeMap();
+                startBusTracking();
+                initializeRoutePlanner();
+                startETAPredictions();
+            } catch (error) {
+                console.error('❌ App initialization error:', error);
+                mapDiv.innerHTML = `
+                    <div style="
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        height: 100%;
+                        background: #ffebee;
+                        flex-direction: column;
+                        color: #c62828;
+                        padding: 20px;
+                        text-align: center;
+                    ">
+                        <div style="font-size: 24px; margin-bottom: 10px;">❌</div>
+                        <div><strong>Map Loading Failed</strong></div>
+                        <div style="font-size: 12px; margin-top: 10px;">
+                            Error: ${error.message}<br>
+                            Check browser console for details
+                        </div>
+                    </div>
+                `;
+            }
+        });
+    </script>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔐 Login to Mumbai Railway</h2>
+                <span class="close">&times;</span>
+            </div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginEmail">Email:</label>
+                    <input type="email" id="loginEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password:</label>
+                    <input type="password" id="loginPassword" required>
+                </div>
+                <button type="submit" class="submit-btn">Login</button>
+            </form>
+            <p class="auth-switch">Don't have an account? <a href="#" id="switchToSignup">Sign up here</a></p>
+        </div>
+    </div>
+
+    <!-- Signup Modal -->
+    <div id="signupModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📝 Create Account</h2>
+                <span class="close">&times;</span>
+            </div>
+            <form id="signupForm">
+                <div class="form-group">
+                    <label for="signupName">Full Name:</label>
+                    <input type="text" id="signupName" required>
+                </div>
+                <div class="form-group">
+                    <label for="signupEmail">Email:</label>
+                    <input type="email" id="signupEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="signupPassword">Password:</label>
+                    <input type="password" id="signupPassword" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label for="signupPhone">Phone Number:</label>
+                    <input type="tel" id="signupPhone" required>
+                </div>
+                <button type="submit" class="submit-btn">Create Account</button>
+            </form>
+            <p class="auth-switch">Already have an account? <a href="#" id="switchToLogin">Login here</a></p>
+        </div>
+    </div>
+
+    <!-- Ticket Booking Modal -->
+    <div id="bookingModal" class="modal">
+        <div class="modal-content booking-modal">
+            <div class="modal-header">
+                <h2>🎫 Book Your Ticket</h2>
+                <span class="close">&times;</span>
+            </div>
+            <div id="bookingContent">
+                <div class="journey-details">
+                    <h3>Journey Details</h3>
+                    <div class="journey-info">
+                        <div class="route-display">
+                            <span id="bookingFrom">CSMT</span>
+                            <span class="arrow">→</span>
+                            <span id="bookingTo">Andheri</span>
+                        </div>
+                        <div class="journey-meta">
+                            <span id="bookingRoute">Western Line</span>
+                            <span id="bookingTime">25 min</span>
+                            <span id="bookingPrice">₹15</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="ticket-options">
+                    <h3>Ticket Type</h3>
+                    <div class="ticket-types">
+                        <label class="ticket-option">
+                            <input type="radio" name="ticketType" value="single" checked>
+                            <span>Single Journey - ₹15</span>
+                        </label>
+                        <label class="ticket-option">
+                            <input type="radio" name="ticketType" value="return">
+                            <span>Return Journey - ₹25</span>
+                        </label>
+                        <label class="ticket-option">
+                            <input type="radio" name="ticketType" value="monthly">
+                            <span>Monthly Pass - ₹365</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="passenger-details">
+                    <h3>Passenger Details</h3>
+                    <div class="form-group">
+                        <label for="passengerCount">Number of Passengers:</label>
+                        <select id="passengerCount">
+                            <option value="1">1 Passenger</option>
+                            <option value="2">2 Passengers</option>
+                            <option value="3">3 Passengers</option>
+                            <option value="4">4 Passengers</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="booking-summary">
+                    <h3>Booking Summary</h3>
+                    <div class="summary-row">
+                        <span>Ticket Price:</span>
+                        <span id="ticketPrice">₹15</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Booking Fee:</span>
+                        <span>₹2</span>
+                    </div>
+                    <div class="summary-row total">
+                        <span>Total Amount:</span>
+                        <span id="totalAmount">₹17</span>
+                    </div>
+                </div>
+
+                <button id="confirmBookingBtn" class="submit-btn">💳 Pay & Book Ticket</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/booking.js"></script>
+</body>
+</html>

@@ -1,0 +1,3165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transport Tracker - Admin Dashboard</title>
+    
+    <!-- Leaflet CSS and JS for OpenStreetMap -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-auth-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .admin-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .sidebar-header {
+            padding: 30px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+        }
+
+        .admin-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .btn-logout {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+
+        .nav-menu {
+            list-style: none;
+            padding: 20px 0;
+        }
+
+        .nav-menu li {
+            margin: 0;
+        }
+
+        .nav-link {
+            display: block;
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            padding: 15px 25px;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .nav-link:hover {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+
+        .nav-link.active {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border-left-color: white;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 0;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 50%, #f8f9fa 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        .content-header {
+            background: white;
+            padding: 25px 30px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .content-header h1 {
+            font-size: 2rem;
+            color: #2c3e50;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-online {
+            color: #27ae60;
+            font-weight: 500;
+        }
+
+        .status-online:before {
+            content: "●";
+            margin-right: 5px;
+        }
+
+        .content-section {
+            padding: 30px;
+        }
+
+        .content-section:not(.active) {
+            display: none;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .stat-icon {
+            font-size: 3rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-info h3 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .stat-info p {
+            color: #7f8c8d;
+            font-size: 0.9rem;
+        }
+
+        .dashboard-charts {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .chart-container h3 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        .live-map {
+            height: 400px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #dee2e6;
+        }
+
+        .chart-placeholder {
+            height: 300px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border: 2px dashed #dee2e6;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+            font-size: 1.1rem;
+            font-weight: 500;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chart-placeholder::before {
+            content: '📊';
+            font-size: 4rem;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -70%);
+            opacity: 0.3;
+        }
+
+        #performanceChart {
+            width: 100% !important;
+            height: 300px !important;
+        }
+
+        .bus-icon {
+            background: none !important;
+            border: none !important;
+            font-size: 20px;
+            text-align: center;
+            line-height: 25px;
+        }
+
+        /* Route Editor Styles */
+        .route-editor-container {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .routes-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .route-map-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .routes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .route-item {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 15px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .route-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
+        }
+
+        .route-item.active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #667eea10, #764ba210);
+        }
+
+        .route-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .route-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #2c3e50;
+        }
+
+        .route-status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .route-status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .route-status.inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .route-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+            color: #6c757d;
+        }
+
+        .route-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.8rem;
+        }
+
+        .btn-edit {
+            background: #ffc107;
+            color: #212529;
+        }
+
+        .btn-delete {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-activate {
+            background: #28a745;
+            color: white;
+        }
+
+        .route-editor-map {
+            height: 400px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .route-editor-map::before {
+            content: '🗺️';
+            font-size: 4rem;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -70%);
+            opacity: 0.3;
+        }
+
+        .map-controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .section-header h2 {
+            color: #2c3e50;
+            font-size: 1.8rem;
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; transform: translateX(0); }
+            to { opacity: 0; transform: translateX(-100%); }
+        }
+
+        /* Analytics Styles */
+        .analytics-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .analytics-header h2 {
+            color: #2c3e50;
+            font-size: 1.8rem;
+        }
+
+        .date-filter {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .filter-select {
+            padding: 8px 15px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            background: white;
+            font-size: 0.9rem;
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .analytics-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .analytics-card h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .analytics-card canvas {
+            width: 100% !important;
+            height: 200px !important;
+            margin-bottom: 15px;
+        }
+
+        .chart-summary {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .summary-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .summary-label {
+            font-size: 0.8rem;
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        .summary-value {
+            font-size: 0.9rem;
+            color: #2c3e50;
+            font-weight: bold;
+        }
+
+        .analytics-insights {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .analytics-insights h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+        }
+
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+        }
+
+        .insight-card {
+            display: flex;
+            gap: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid;
+        }
+
+        .insight-card.positive {
+            background: #d4edda;
+            border-left-color: #28a745;
+        }
+
+        .insight-card.warning {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+
+        .insight-card.info {
+            background: #d1ecf1;
+            border-left-color: #17a2b8;
+        }
+
+        .insight-icon {
+            font-size: 2rem;
+            line-height: 1;
+        }
+
+        .insight-content h4 {
+            color: #2c3e50;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+
+        .insight-content p {
+            color: #495057;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            margin: 0;
+        }
+
+        /* Performance Monitoring Styles */
+        .performance-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .performance-header h2 {
+            color: #2c3e50;
+            font-size: 1.8rem;
+        }
+
+        .performance-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .performance-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .metric-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .metric-header h4 {
+            color: #2c3e50;
+            font-size: 1rem;
+            margin: 0;
+        }
+
+        .metric-status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .metric-status.excellent {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .metric-status.good {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .metric-status.warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .metric-trend {
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 15px;
+        }
+
+        .metric-trend.positive {
+            color: #28a745;
+        }
+
+        .metric-trend.negative {
+            color: #dc3545;
+        }
+
+        .metric-trend.neutral {
+            color: #6c757d;
+        }
+
+        .metric-details {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 15px;
+            border-top: 1px solid #e9ecef;
+        }
+
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+        }
+
+        .detail-item span:first-child {
+            color: #6c757d;
+        }
+
+        .detail-item span:last-child {
+            color: #2c3e50;
+            font-weight: 500;
+        }
+
+        .performance-charts-section {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .performance-chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .performance-chart-card h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .performance-chart-card canvas {
+            width: 100% !important;
+            height: 300px !important;
+        }
+
+        .resource-meters {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .resource-meter {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .meter-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        .meter-value {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .meter-bar {
+            height: 12px;
+            background: #e9ecef;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .meter-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.3s ease;
+        }
+
+        .meter-fill.cpu {
+            background: linear-gradient(90deg, #28a745, #20c997);
+        }
+
+        .meter-fill.memory {
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+
+        .meter-fill.disk {
+            background: linear-gradient(90deg, #17a2b8, #138496);
+        }
+
+        .meter-fill.network {
+            background: linear-gradient(90deg, #ffc107, #e0a800);
+        }
+
+        .performance-alerts {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .performance-alerts h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+        }
+
+        .alerts-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .alert-card {
+            display: flex;
+            gap: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid;
+        }
+
+        .alert-card.info {
+            background: #d1ecf1;
+            border-left-color: #17a2b8;
+        }
+
+        .alert-card.success {
+            background: #d4edda;
+            border-left-color: #28a745;
+        }
+
+        .alert-card.warning {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+
+        .alert-icon {
+            font-size: 1.5rem;
+            line-height: 1;
+        }
+
+        .alert-content {
+            flex: 1;
+        }
+
+        .alert-content h4 {
+            color: #2c3e50;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+
+        .alert-content p {
+            color: #495057;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            margin-bottom: 15px;
+        }
+
+        .alert-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .recent-alerts {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .recent-alerts h3 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+            font-size: 1.5rem;
+        }
+
+        .alerts-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .alert-item {
+            padding: 15px;
+            background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+            border-left: 4px solid #ffc107;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .alert-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 15px rgba(255, 193, 7, 0.3);
+        }
+
+        .alert-time {
+            color: #6c757d;
+            font-size: 0.9rem;
+            font-style: italic;
+        }
+
+        .recent-alerts h3 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        .alerts-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .alert-item {
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #e74c3c;
+            margin-bottom: 10px;
+        }
+
+        .alert-time {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+
+        /* Fleet Management Styles */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .section-header h2 {
+            color: #2c3e50;
+            font-size: 1.8rem;
+        }
+
+        .fleet-controls {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .search-filters {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .search-input, .filter-select {
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .search-input {
+            min-width: 250px;
+        }
+
+        .fleet-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .bus-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-left: 4px solid #27ae60;
+        }
+
+        .bus-card.maintenance {
+            border-left-color: #f39c12;
+        }
+
+        .bus-card.offline {
+            border-left-color: #e74c3c;
+        }
+
+        .bus-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .bus-id {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .bus-status {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .bus-status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .bus-status.maintenance {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .bus-status.offline {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .bus-info {
+            margin-bottom: 15px;
+        }
+
+        .bus-info div {
+            margin-bottom: 5px;
+            color: #6c757d;
+        }
+
+        .bus-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            border-radius: 6px;
+        }
+
+        .btn-track {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-edit {
+            background: #95a5a6;
+            color: white;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .admin-container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+            }
+            
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .dashboard-charts {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Settings Styles */
+        .settings-container {
+            display: grid;
+            gap: 2rem;
+            max-width: 1200px;
+        }
+
+        .settings-group {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e3f2fd;
+        }
+
+        .settings-group h3 {
+            margin: 0 0 1.5rem 0;
+            color: #1565c0;
+            font-size: 1.2rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .setting-item:last-child {
+            margin-bottom: 0;
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .setting-item label {
+            font-weight: 500;
+            color: #333;
+            min-width: 200px;
+        }
+
+        .setting-input {
+            padding: 0.75rem 1rem;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            width: 250px;
+            transition: all 0.3s ease;
+        }
+
+        .setting-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .setting-slider {
+            width: 200px;
+            height: 6px;
+            border-radius: 3px;
+            background: #e1e5e9;
+            outline: none;
+            appearance: none;
+        }
+
+        .setting-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .slider-value {
+            font-weight: 600;
+            color: #667eea;
+            margin-left: 1rem;
+            min-width: 40px;
+        }
+
+        /* Toggle Switch */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-label {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .toggle-label:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        .toggle-switch input:checked + .toggle-label {
+            background-color: #667eea;
+        }
+
+        .toggle-switch input:checked + .toggle-label:before {
+            transform: translateX(26px);
+        }
+
+        /* User List */
+        .user-list {
+            border: 1px solid #e1e5e9;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 1rem;
+        }
+
+        .user-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #f0f0f0;
+            background: #fafafa;
+        }
+
+        .user-item:last-child {
+            border-bottom: none;
+        }
+
+        .user-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .user-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .user-role {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .user-status {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .user-status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        /* Setting Buttons */
+        .setting-buttons {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .settings-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 2px solid #f0f0f0;
+        }
+
+        .btn-primary, .btn-secondary, .btn-danger {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        /* Login Form Styles */
+        .login-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .login-box {
+            background: white;
+            padding: 3rem;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+            animation: fadeInUp 0.6s ease;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .login-header h1 {
+            margin: 0 0 0.5rem 0;
+            color: #333;
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .login-header p {
+            margin: 0;
+            color: #666;
+            font-size: 1rem;
+        }
+
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.95rem;
+        }
+
+        .form-group input {
+            padding: 1rem;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn-login {
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .login-error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #f5c6cb;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Form (initially hidden) -->
+    <div id="loginContainer" class="login-container" style="display: none;">
+        <div class="login-box">
+            <div class="login-header">
+                <h1>🚌 Admin Login</h1>
+                <p>Mumbai Transport Tracker System</p>
+            </div>
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" placeholder="Enter admin email" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn-login">🔐 Login</button>
+            </form>
+            <div id="loginError" class="login-error" style="display: none;"></div>
+        </div>
+    </div>
+
+    <div id="adminContainer" class="admin-container">
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h2>🚌 Admin Panel</h2>
+                <div class="admin-info">
+                    <span id="adminName">Admin User</span>
+                    <button id="logoutBtn" class="btn-logout">Logout</button>
+                </div>
+            </div>
+            
+            <ul class="nav-menu">
+                <li><a href="#dashboard" class="nav-link active" data-section="dashboard">
+                    📊 Dashboard
+                </a></li>
+                <li><a href="#fleet" class="nav-link" data-section="fleet">
+                    🚌 Fleet Management
+                </a></li>
+                <li><a href="#routes" class="nav-link" data-section="routes">
+                    🗺️ Route Editor
+                </a></li>
+                <li><a href="#analytics" class="nav-link" data-section="analytics">
+                    📈 Analytics
+                </a></li>
+                <li><a href="#performance" class="nav-link" data-section="performance">
+                    ⚡ Performance
+                </a></li>
+                <li><a href="#settings" class="nav-link" data-section="settings">
+                    ⚙️ Settings
+                </a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content">
+            <header class="content-header">
+                <h1 id="pageTitle">Dashboard</h1>
+                <div class="header-actions">
+                    <button id="refreshBtn" class="btn btn-primary">🔄 Refresh</button>
+                    <div class="status-indicator">
+                        <span id="systemStatus" class="status-online">System Online</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Section -->
+            <section id="dashboard-section" class="content-section active">
+                <div class="dashboard-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">🚌</div>
+                        <div class="stat-info">
+                            <h3 id="activeBusesCount">47</h3>
+                            <p>Active Buses</p>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <div class="stat-icon">👥</div>
+                        <div class="stat-info">
+                            <h3 id="totalPassengersCount">1,247</h3>
+                            <p>Total Passengers</p>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <div class="stat-icon">📍</div>
+                        <div class="stat-info">
+                            <h3 id="totalRoutesCount">12</h3>
+                            <p>Active Routes</p>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <div class="stat-icon">⏱️</div>
+                        <div class="stat-info">
+                            <h3 id="avgDelayTime">3 min</h3>
+                            <p>Avg Delay</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-charts">
+                    <div class="chart-container">
+                        <h3>🗺️ Real-time Bus Locations</h3>
+                        <div id="liveMap" class="live-map"></div>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <h3>📊 System Performance</h3>
+                        <canvas id="performanceChart" width="400" height="300"></canvas>
+                    </div>
+                </div>
+
+                <div class="recent-alerts">
+                    <h3>🚨 Recent Alerts</h3>
+                    <div id="alertsList" class="alerts-list">
+                        <div class="alert-item">
+                            <strong>⚠️ Bus-023 exceeded speed limit (85 km/h)</strong>
+                            <div class="alert-time">2 minutes ago</div>
+                        </div>
+                        <div class="alert-item">
+                            <strong>🔧 Route-5 maintenance required</strong>
+                            <div class="alert-time">15 minutes ago</div>
+                        </div>
+                        <div class="alert-item">
+                            <strong>📍 High congestion detected on Main Street</strong>
+                            <div class="alert-time">30 minutes ago</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Fleet Management Section -->
+            <section id="fleet-section" class="content-section">
+                <div class="section-header">
+                    <h2>🚌 Fleet Management</h2>
+                    <button id="addBusBtn" class="btn btn-primary">+ Add Bus</button>
+                </div>
+                
+                <div class="fleet-controls">
+                    <div class="search-filters">
+                        <input type="text" id="busSearchInput" placeholder="Search buses..." class="search-input">
+                        <select id="routeFilter" class="filter-select">
+                            <option value="">All Routes</option>
+                            <option value="route_1">Route 1 - City Center</option>
+                            <option value="route_2">Route 2 - Airport Express</option>
+                            <option value="route_3">Route 3 - Mall Circuit</option>
+                        </select>
+                        <select id="statusFilter" class="filter-select">
+                            <option value="">All Status</option>
+                            <option value="active">Active</option>
+                            <option value="maintenance">Maintenance</option>
+                            <option value="offline">Offline</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="fleet-grid" id="fleetGrid">
+                    <!-- Sample bus cards -->
+                    <div class="bus-card active">
+                        <div class="bus-header">
+                            <div class="bus-id">BUS-001</div>
+                            <span class="bus-status active">Active</span>
+                        </div>
+                        <div class="bus-info">
+                            <div><strong>Route:</strong> Route 1 - City Center</div>
+                            <div><strong>Capacity:</strong> 30/50 passengers</div>
+                            <div><strong>Speed:</strong> 25 km/h</div>
+                            <div><strong>Last Update:</strong> 2 minutes ago</div>
+                        </div>
+                        <div class="bus-actions">
+                            <button class="btn btn-small btn-track">📍 Track</button>
+                            <button class="btn btn-small btn-edit">✏️ Edit</button>
+                        </div>
+                    </div>
+
+                    <div class="bus-card maintenance">
+                        <div class="bus-header">
+                            <div class="bus-id">BUS-002</div>
+                            <span class="bus-status maintenance">Maintenance</span>
+                        </div>
+                        <div class="bus-info">
+                            <div><strong>Route:</strong> Route 2 - Airport Express</div>
+                            <div><strong>Capacity:</strong> 0/60 passengers</div>
+                            <div><strong>Status:</strong> In depot for servicing</div>
+                            <div><strong>Est. Return:</strong> 2 hours</div>
+                        </div>
+                        <div class="bus-actions">
+                            <button class="btn btn-small btn-edit">✏️ Edit</button>
+                        </div>
+                    </div>
+
+                    <div class="bus-card active">
+                        <div class="bus-header">
+                            <div class="bus-id">BUS-003</div>
+                            <span class="bus-status active">Active</span>
+                        </div>
+                        <div class="bus-info">
+                            <div><strong>Route:</strong> Route 1 - City Center</div>
+                            <div><strong>Capacity:</strong> 45/50 passengers</div>
+                            <div><strong>Speed:</strong> 30 km/h</div>
+                            <div><strong>Last Update:</strong> 1 minute ago</div>
+                        </div>
+                        <div class="bus-actions">
+                            <button class="btn btn-small btn-track">📍 Track</button>
+                            <button class="btn btn-small btn-edit">✏️ Edit</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Route Editor Section -->
+            <section id="routes-section" class="content-section">
+                <div class="section-header">
+                    <h2>🗺️ Route Editor</h2>
+                    <button id="createRouteBtn" class="btn btn-primary">+ Create New Route</button>
+                </div>
+                
+                <div class="route-editor-container">
+                    <div class="routes-panel">
+                        <h3>📋 Existing Routes</h3>
+                        <div id="routesList" class="routes-list">
+                            <div class="route-item active" data-route-id="route-1">
+                                <div class="route-header">
+                                    <div class="route-name">🚌 Route 1 - City Center</div>
+                                    <span class="route-status active">Active</span>
+                                </div>
+                                <div class="route-details">
+                                    <div><strong>Distance:</strong> 15.2 km</div>
+                                    <div><strong>Stops:</strong> 12</div>
+                                    <div><strong>Avg Time:</strong> 45 min</div>
+                                    <div><strong>Buses:</strong> 5 active</div>
+                                </div>
+                                <div class="route-actions">
+                                    <button class="btn btn-small btn-edit" onclick="editRoute('route-1')">✏️ Edit</button>
+                                    <button class="btn btn-small btn-delete" onclick="deleteRoute('route-1')">🗑️ Delete</button>
+                                </div>
+                            </div>
+                            
+                            <div class="route-item" data-route-id="route-2">
+                                <div class="route-header">
+                                    <div class="route-name">✈️ Route 2 - Airport Express</div>
+                                    <span class="route-status active">Active</span>
+                                </div>
+                                <div class="route-details">
+                                    <div><strong>Distance:</strong> 28.5 km</div>
+                                    <div><strong>Stops:</strong> 8</div>
+                                    <div><strong>Avg Time:</strong> 65 min</div>
+                                    <div><strong>Buses:</strong> 3 active</div>
+                                </div>
+                                <div class="route-actions">
+                                    <button class="btn btn-small btn-edit" onclick="editRoute('route-2')">✏️ Edit</button>
+                                    <button class="btn btn-small btn-delete" onclick="deleteRoute('route-2')">🗑️ Delete</button>
+                                </div>
+                            </div>
+                            
+                            <div class="route-item" data-route-id="route-3">
+                                <div class="route-header">
+                                    <div class="route-name">🏢 Route 3 - Business District</div>
+                                    <span class="route-status inactive">Inactive</span>
+                                </div>
+                                <div class="route-details">
+                                    <div><strong>Distance:</strong> 12.8 km</div>
+                                    <div><strong>Stops:</strong> 10</div>
+                                    <div><strong>Avg Time:</strong> 35 min</div>
+                                    <div><strong>Buses:</strong> 0 active</div>
+                                </div>
+                                <div class="route-actions">
+                                    <button class="btn btn-small btn-edit" onclick="editRoute('route-3')">✏️ Edit</button>
+                                    <button class="btn btn-small btn-activate" onclick="activateRoute('route-3')">🔄 Activate</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="route-map-panel">
+                        <h3>🗺️ Route Map</h3>
+                        <div id="routeEditorMap" class="route-editor-map"></div>
+                        <div class="map-controls">
+                            <button id="addStopBtn" class="btn btn-secondary">📍 Add Stop</button>
+                            <button id="saveRouteBtn" class="btn btn-success">💾 Save Route</button>
+                            <button id="cancelEditBtn" class="btn btn-secondary">❌ Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Analytics Section -->
+            <section id="analytics-section" class="content-section">
+                <div class="analytics-header">
+                    <h2>📈 System Analytics</h2>
+                    <div class="date-filter">
+                        <select id="timeRange" class="filter-select">
+                            <option value="today">Today</option>
+                            <option value="week" selected>This Week</option>
+                            <option value="month">This Month</option>
+                            <option value="quarter">This Quarter</option>
+                        </select>
+                        <button id="refreshAnalytics" class="btn btn-primary">🔄 Refresh</button>
+                    </div>
+                </div>
+                
+                <div class="analytics-grid">
+                    <div class="analytics-card">
+                        <h3>📊 Passenger Flow Trends</h3>
+                        <canvas id="passengerFlowChart" width="400" height="200"></canvas>
+                        <div class="chart-summary">
+                            <div class="summary-item">
+                                <span class="summary-label">Peak Hour:</span>
+                                <span class="summary-value">8:00 AM (2,847 passengers)</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Off-Peak:</span>
+                                <span class="summary-value">2:00 PM (892 passengers)</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-card">
+                        <h3>🚌 Route Performance</h3>
+                        <canvas id="routePerformanceChart" width="400" height="200"></canvas>
+                        <div class="chart-summary">
+                            <div class="summary-item">
+                                <span class="summary-label">Best Route:</span>
+                                <span class="summary-value">Route 1 (95% on-time)</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Needs Attention:</span>
+                                <span class="summary-value">Route 3 (78% on-time)</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-card">
+                        <h3>⏱️ Delay Analysis</h3>
+                        <canvas id="delayAnalysisChart" width="400" height="200"></canvas>
+                        <div class="chart-summary">
+                            <div class="summary-item">
+                                <span class="summary-label">Avg Delay:</span>
+                                <span class="summary-value">3.2 minutes</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Worst Time:</span>
+                                <span class="summary-value">5:30 PM (8.5 min avg)</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-card">
+                        <h3>🎯 Prediction Accuracy</h3>
+                        <canvas id="predictionAccuracyChart" width="400" height="200"></canvas>
+                        <div class="chart-summary">
+                            <div class="summary-item">
+                                <span class="summary-label">Overall Accuracy:</span>
+                                <span class="summary-value">87.3%</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Trend:</span>
+                                <span class="summary-value">↗ +2.4% this week</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="analytics-insights">
+                    <h3>🔍 Key Insights</h3>
+                    <div class="insights-grid">
+                        <div class="insight-card positive">
+                            <div class="insight-icon">📈</div>
+                            <div class="insight-content">
+                                <h4>Passenger Growth</h4>
+                                <p>Daily ridership increased by 12% compared to last week, with peak growth during morning rush hours.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="insight-card warning">
+                            <div class="insight-icon">⚠️</div>
+                            <div class="insight-content">
+                                <h4>Route 3 Delays</h4>
+                                <p>Route 3 experiencing consistent delays due to traffic congestion on Main Street. Consider route optimization.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="insight-card info">
+                            <div class="insight-icon">💡</div>
+                            <div class="insight-content">
+                                <h4>Efficiency Opportunity</h4>
+                                <p>Adding an express service during peak hours could reduce passenger wait times by 15-20%.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="insight-card positive">
+                            <div class="insight-icon">🏆</div>
+                            <div class="insight-content">
+                                <h4>Prediction Model</h4>
+                                <p>AI prediction accuracy improved to 87.3%, helping passengers plan better and reducing wait times.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Performance Section -->
+            <section id="performance-section" class="content-section">
+                <div class="performance-header">
+                    <h2>⚡ System Performance Monitoring</h2>
+                    <div class="performance-controls">
+                        <button id="performanceRefresh" class="btn btn-primary">🔄 Refresh Metrics</button>
+                        <button id="exportMetrics" class="btn btn-secondary">📊 Export Data</button>
+                    </div>
+                </div>
+                
+                <div class="performance-metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h4>🚀 API Response Time</h4>
+                            <span class="metric-status good">Excellent</span>
+                        </div>
+                        <div class="metric-value" id="apiResponseTime">127ms</div>
+                        <div class="metric-trend positive">↗ +5% improvement</div>
+                        <div class="metric-details">
+                            <div class="detail-item">
+                                <span>Average:</span>
+                                <span>142ms</span>
+                            </div>
+                            <div class="detail-item">
+                                <span>95th Percentile:</span>
+                                <span>285ms</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h4>🎯 Prediction Accuracy</h4>
+                            <span class="metric-status excellent">Outstanding</span>
+                        </div>
+                        <div class="metric-value" id="predictionAccuracy">87.3%</div>
+                        <div class="metric-trend positive">↗ +2.4% this week</div>
+                        <div class="metric-details">
+                            <div class="detail-item">
+                                <span>ETA Predictions:</span>
+                                <span>89.1%</span>
+                            </div>
+                            <div class="detail-item">
+                                <span>Route Planning:</span>
+                                <span>85.5%</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h4>⏱️ System Uptime</h4>
+                            <span class="metric-status excellent">Excellent</span>
+                        </div>
+                        <div class="metric-value" id="systemUptime">99.97%</div>
+                        <div class="metric-trend neutral">→ Stable</div>
+                        <div class="metric-details">
+                            <div class="detail-item">
+                                <span>Last 30 days:</span>
+                                <span>99.94%</span>
+                            </div>
+                            <div class="detail-item">
+                                <span>Downtime:</span>
+                                <span>2.3 hours</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h4>🔗 Active Connections</h4>
+                            <span class="metric-status good">Normal</span>
+                        </div>
+                        <div class="metric-value" id="activeConnections">2,847</div>
+                        <div class="metric-trend positive">↗ +12% growth</div>
+                        <div class="metric-details">
+                            <div class="detail-item">
+                                <span>Peak Today:</span>
+                                <span>3,421</span>
+                            </div>
+                            <div class="detail-item">
+                                <span>Avg Concurrent:</span>
+                                <span>2,156</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="performance-charts-section">
+                    <div class="performance-chart-card">
+                        <h3>📈 System Metrics Over Time</h3>
+                        <canvas id="systemMetricsChart" width="400" height="300"></canvas>
+                    </div>
+                    
+                    <div class="performance-chart-card">
+                        <h3>💾 Resource Utilization</h3>
+                        <div class="resource-meters">
+                            <div class="resource-meter">
+                                <div class="meter-label">
+                                    <span>CPU Usage</span>
+                                    <span class="meter-value">42%</span>
+                                </div>
+                                <div class="meter-bar">
+                                    <div class="meter-fill cpu" style="width: 42%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="resource-meter">
+                                <div class="meter-label">
+                                    <span>Memory Usage</span>
+                                    <span class="meter-value">68%</span>
+                                </div>
+                                <div class="meter-bar">
+                                    <div class="meter-fill memory" style="width: 68%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="resource-meter">
+                                <div class="meter-label">
+                                    <span>Disk Usage</span>
+                                    <span class="meter-value">34%</span>
+                                </div>
+                                <div class="meter-bar">
+                                    <div class="meter-fill disk" style="width: 34%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="resource-meter">
+                                <div class="meter-label">
+                                    <span>Network I/O</span>
+                                    <span class="meter-value">56%</span>
+                                </div>
+                                <div class="meter-bar">
+                                    <div class="meter-fill network" style="width: 56%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="performance-alerts">
+                    <h3>🚨 Performance Alerts & Recommendations</h3>
+                    <div class="alerts-grid">
+                        <div class="alert-card info">
+                            <div class="alert-icon">ℹ️</div>
+                            <div class="alert-content">
+                                <h4>Database Query Optimization</h4>
+                                <p>Some route lookup queries are taking longer than optimal. Consider adding indexes for frequently accessed fields.</p>
+                                <div class="alert-actions">
+                                    <button class="btn btn-small btn-primary">View Details</button>
+                                    <button class="btn btn-small btn-secondary">Dismiss</button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="alert-card success">
+                            <div class="alert-icon">✅</div>
+                            <div class="alert-content">
+                                <h4>Cache Hit Rate Improved</h4>
+                                <p>Redis cache hit rate has improved to 94.2%, reducing database load and improving response times.</p>
+                                <div class="alert-actions">
+                                    <button class="btn btn-small btn-secondary">Acknowledge</button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="alert-card warning">
+                            <div class="alert-icon">⚠️</div>
+                            <div class="alert-content">
+                                <h4>Memory Usage Trending Up</h4>
+                                <p>Memory usage has increased by 15% over the past week. Monitor for potential memory leaks in bus tracking modules.</p>
+                                <div class="alert-actions">
+                                    <button class="btn btn-small btn-primary">Investigate</button>
+                                    <button class="btn btn-small btn-secondary">Set Alert</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="settings-section" class="content-section">
+                <h2>⚙️ Settings</h2>
+                
+                <div class="settings-container">
+                    <!-- System Configuration -->
+                    <div class="settings-group">
+                        <h3>🖥️ System Configuration</h3>
+                        <div class="setting-item">
+                            <label for="systemName">System Name</label>
+                            <input type="text" id="systemName" value="Mumbai Transport Tracker" class="setting-input">
+                        </div>
+                        <div class="setting-item">
+                            <label for="updateInterval">Data Update Interval (seconds)</label>
+                            <input type="number" id="updateInterval" value="10" min="5" max="60" class="setting-input">
+                        </div>
+                        <div class="setting-item">
+                            <label>Map Provider</label>
+                            <select class="setting-input">
+                                <option value="openstreetmap" selected>OpenStreetMap</option>
+                                <option value="google">Google Maps</option>
+                                <option value="mapbox">Mapbox</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Alert & Notifications -->
+                    <div class="settings-group">
+                        <h3>🔔 Alerts & Notifications</h3>
+                        <div class="setting-item">
+                            <label>Enable Real-time Alerts</label>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="alertsEnabled" checked>
+                                <label for="alertsEnabled" class="toggle-label"></label>
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <label>Email Notifications</label>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="emailNotifications" checked>
+                                <label for="emailNotifications" class="toggle-label"></label>
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <label for="alertThreshold">Performance Alert Threshold (%)</label>
+                            <input type="range" id="alertThreshold" min="50" max="95" value="80" class="setting-slider">
+                            <span class="slider-value">80%</span>
+                        </div>
+                    </div>
+
+                    <!-- Data Management -->
+                    <div class="settings-group">
+                        <h3>💾 Data Management</h3>
+                        <div class="setting-item">
+                            <label for="backupFrequency">Automatic Backup</label>
+                            <select id="backupFrequency" class="setting-input">
+                                <option value="daily" selected>Daily</option>
+                                <option value="weekly">Weekly</option>
+                                <option value="monthly">Monthly</option>
+                                <option value="disabled">Disabled</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label for="dataRetention">Data Retention Period (days)</label>
+                            <input type="number" id="dataRetention" value="90" min="30" max="365" class="setting-input">
+                        </div>
+                        <div class="setting-buttons">
+                            <button class="btn-secondary" onclick="exportSystemData()">📦 Export Data</button>
+                            <button class="btn-secondary" onclick="clearOldData()">🗑️ Clear Old Data</button>
+                        </div>
+                    </div>
+
+                    <!-- User Management -->
+                    <div class="settings-group">
+                        <h3>👥 User Management</h3>
+                        <div class="user-list">
+                            <div class="user-item">
+                                <div class="user-info">
+                                    <span class="user-name">Admin (sks2006@gmail.com)</span>
+                                    <span class="user-role">System Administrator</span>
+                                </div>
+                                <div class="user-status active">Active</div>
+                            </div>
+                            <div class="user-item">
+                                <div class="user-info">
+                                    <span class="user-name">Operator (operator@transport.com)</span>
+                                    <span class="user-role">Fleet Operator</span>
+                                </div>
+                                <div class="user-status active">Active</div>
+                            </div>
+                        </div>
+                        <button class="btn-primary" onclick="addNewUser()">➕ Add New User</button>
+                    </div>
+
+                    <!-- API Configuration -->
+                    <div class="settings-group">
+                        <h3>🔧 API Configuration</h3>
+                        <div class="setting-item">
+                            <label for="apiKey">External API Key</label>
+                            <input type="password" id="apiKey" value="sk_prod_••••••••••••••••" class="setting-input">
+                        </div>
+                        <div class="setting-item">
+                            <label for="rateLimit">API Rate Limit (requests/minute)</label>
+                            <input type="number" id="rateLimit" value="1000" min="100" max="5000" class="setting-input">
+                        </div>
+                        <div class="setting-item">
+                            <label>Enable API Logging</label>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="apiLogging" checked>
+                                <label for="apiLogging" class="toggle-label"></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="settings-actions">
+                        <button class="btn-primary" onclick="saveSettings()">💾 Save Settings</button>
+                        <button class="btn-secondary" onclick="resetSettings()">🔄 Reset to Default</button>
+                        <button class="btn-danger" onclick="restartSystem()">⚠️ Restart System</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "demo-key",
+            authDomain: "publictrasport.firebaseapp.com",
+            projectId: "publictrasport",
+            storageBucket: "publictrasport.firebasestorage.app",
+            messagingSenderId: "962133620369",
+            appId: "1:962133620369:web:e2d91bee836938052cf130",
+            measurementId: "G-YV4V1F7Z0T"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        // Connect to Firebase emulators if running locally
+        if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+            try {
+                db.useEmulator('127.0.0.1', 8188);
+                auth.useEmulator('http://127.0.0.1:9199');
+                console.log('Connected to Firebase emulators');
+            } catch (error) {
+                console.log('Emulators not available, using production Firebase');
+            }
+        }
+
+        // Authentication Functions (defined early to avoid reference errors)
+        function showLoginForm() {
+            // Hide admin container
+            document.getElementById('adminContainer').style.display = 'none';
+            
+            // Show login container
+            document.getElementById('loginContainer').style.display = 'flex';
+            
+            // Clear form inputs
+            document.getElementById('email').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('loginError').style.display = 'none';
+            
+            console.log('✅ Login form displayed');
+        }
+
+        function hideLoginForm() {
+            // Hide login container
+            document.getElementById('loginContainer').style.display = 'none';
+            
+            // Show admin container
+            document.getElementById('adminContainer').style.display = 'block';
+            
+            console.log('✅ Admin dashboard displayed');
+        }
+
+        function checkAuthState() {
+            const adminToken = localStorage.getItem('adminToken');
+            
+            if (adminToken === 'authenticated') {
+                console.log('✅ User already authenticated');
+                hideLoginForm();
+            } else {
+                console.log('❌ User not authenticated');
+                showLoginForm();
+            }
+        }
+
+        // Navigation functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Admin Dashboard loaded successfully!');
+            
+            // First, check authentication state
+            checkAuthState();
+            
+            // Setup login form
+            setupLoginForm();
+            
+            // Initialize dashboard components
+            setupNavigation();
+            setupEventListeners();
+            loadDashboardData();
+            initializePerformanceMonitoring();
+        });
+
+        function setupNavigation() {
+            const navLinks = document.querySelectorAll('.nav-link');
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    // Remove active class from all links
+                    navLinks.forEach(nl => nl.classList.remove('active'));
+                    
+                    // Add active class to clicked link
+                    this.classList.add('active');
+                    
+                    // Show corresponding section
+                    const sectionName = this.getAttribute('data-section');
+                    showSection(sectionName);
+                });
+            });
+        }
+
+        function showSection(sectionName) {
+            // Hide all sections
+            const sections = document.querySelectorAll('.content-section');
+            sections.forEach(section => {
+                section.classList.remove('active');
+            });
+
+            // Show selected section
+            const targetSection = document.getElementById(sectionName + '-section');
+            if (targetSection) {
+                targetSection.classList.add('active');
+            }
+
+            // Update page title
+            const titles = {
+                'dashboard': 'Dashboard',
+                'fleet': 'Fleet Management', 
+                'routes': 'Route Editor',
+                'analytics': 'Analytics',
+                'performance': 'Performance',
+                'settings': 'Settings'
+            };
+            
+            document.getElementById('pageTitle').textContent = titles[sectionName] || 'Dashboard';
+        }
+
+        function setupEventListeners() {
+            // Refresh button
+            document.getElementById('refreshBtn').addEventListener('click', function() {
+                loadDashboardData();
+                this.textContent = '🔄 Refreshing...';
+                setTimeout(() => {
+                    this.textContent = '🔄 Refresh';
+                }, 1000);
+            });
+
+            // Add bus button
+            document.getElementById('addBusBtn').addEventListener('click', function() {
+                alert('Add Bus functionality will be implemented here');
+            });
+
+            // Setup logout button functionality
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    console.log('Logout button clicked');
+                    
+                    if (confirm('Are you sure you want to logout?')) {
+                        handleLogout();
+                    }
+                });
+                console.log('✅ Logout button event listener added');
+            } else {
+                console.error('❌ Logout button not found');
+            }
+
+        function handleLogout() {
+            try {
+                console.log('🔄 Processing logout...');
+                
+                // Clear any stored authentication data
+                localStorage.removeItem('adminToken');
+                localStorage.removeItem('adminUser');
+                sessionStorage.clear();
+                
+                // Sign out from Firebase if available
+                if (typeof firebase !== 'undefined' && firebase.auth) {
+                    firebase.auth().signOut().then(() => {
+                        console.log('✅ Firebase signout successful');
+                        redirectToLogin();
+                    }).catch((error) => {
+                        console.log('⚠️ Firebase signout error:', error);
+                        redirectToLogin(); // Still redirect even if Firebase logout fails
+                    });
+                } else {
+                    console.log('⚠️ Firebase not available, doing manual logout');
+                    redirectToLogin();
+                }
+            } catch (error) {
+                console.error('❌ Logout error:', error);
+                redirectToLogin(); // Still redirect on error
+            }
+        }
+
+        function redirectToLogin() {
+            // Show logout success message briefly
+            const logoutMessage = document.createElement('div');
+            logoutMessage.innerHTML = `
+                <div style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white;
+                    font-family: Arial, sans-serif;
+                    flex-direction: column;
+                    gap: 20px;
+                    z-index: 10000;
+                ">
+                    <div style="font-size: 3rem;">👋</div>
+                    <div style="font-size: 1.5rem; font-weight: 600;">Logged out successfully!</div>
+                    <div style="font-size: 1rem; opacity: 0.8;">Redirecting to login...</div>
+                </div>
+            `;
+            document.body.appendChild(logoutMessage);
+            
+            // Show login form after a short delay
+            setTimeout(() => {
+                logoutMessage.remove();
+                showLoginForm();
+            }, 1500);
+        }
+
+
+
+        async function loadDashboardData() {
+            try {
+                console.log('Loading dashboard data...');
+                
+                // Try to load from Firestore, but don't break if it fails
+                try {
+                    const busesSnapshot = await db.collection('buses').get();
+                    const routesSnapshot = await db.collection('routes').get();
+                    
+                    document.getElementById('activeBusesCount').textContent = busesSnapshot.size || '47';
+                    document.getElementById('totalRoutesCount').textContent = routesSnapshot.size || '12';
+                } catch (error) {
+                    console.log('Using mock data due to Firebase error:', error);
+                    // Keep existing mock data
+                }
+                
+                // Initialize map and charts
+                initializeMap();
+                initializePerformanceChart();
+                initializeAnalyticsCharts();
+                
+                console.log('Dashboard data loaded successfully');
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            }
+        }
+
+        function initializeMap() {
+            // Initialize Leaflet map
+            if (typeof L !== 'undefined') {
+                const map = L.map('liveMap').setView([19.0760, 72.8777], 11); // Mumbai coordinates
+                
+                // Add OpenStreetMap tiles
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map);
+                
+                // Add sample bus locations
+                const busLocations = [
+                    { lat: 19.0760, lng: 72.8777, id: 'MH-01-AB-1234', route: 'Route 1' },
+                    { lat: 19.0896, lng: 72.8656, id: 'MH-01-CD-5678', route: 'Route 2' },
+                    { lat: 19.0544, lng: 72.8956, id: 'MH-01-EF-9012', route: 'Route 3' },
+                    { lat: 19.1136, lng: 72.8697, id: 'MH-01-GH-3456', route: 'Route 4' },
+                    { lat: 19.0330, lng: 72.8569, id: 'MH-01-IJ-7890', route: 'Route 5' }
+                ];
+                
+                busLocations.forEach(bus => {
+                    const busIcon = L.divIcon({
+                        html: '🚌',
+                        iconSize: [25, 25],
+                        className: 'bus-icon'
+                    });
+                    
+                    L.marker([bus.lat, bus.lng], { icon: busIcon })
+                        .addTo(map)
+                        .bindPopup(`<b>${bus.id}</b><br>${bus.route}<br>Status: Active`);
+                });
+                
+                console.log('✅ Map initialized successfully');
+            } else {
+                console.log('⚠️ Leaflet not loaded, map initialization skipped');
+            }
+        }
+
+        function initializePerformanceChart() {
+            // Initialize Chart.js chart
+            if (typeof Chart !== 'undefined') {
+                const ctx = document.getElementById('performanceChart').getContext('2d');
+                
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['6 AM', '8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM'],
+                        datasets: [{
+                            label: 'Active Buses',
+                            data: [25, 45, 38, 42, 48, 52, 47, 35],
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }, {
+                            label: 'Passenger Load (%)',
+                            data: [40, 85, 70, 75, 90, 95, 88, 65],
+                            borderColor: '#764ba2',
+                            backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100
+                            }
+                        }
+                    }
+                });
+                
+                console.log('✅ Performance chart initialized successfully');
+            } else {
+                console.log('⚠️ Chart.js not loaded, chart initialization skipped');
+            }
+        }
+
+        // Simulate real-time updates
+        setInterval(() => {
+            // Update passenger count with random variation
+            const currentCount = parseInt(document.getElementById('totalPassengersCount').textContent.replace(',', ''));
+            const variation = Math.floor(Math.random() * 20) - 10; // -10 to +10
+            const newCount = Math.max(1000, currentCount + variation);
+            document.getElementById('totalPassengersCount').textContent = newCount.toLocaleString();
+            
+            // Update delay time
+            const delays = ['2 min', '3 min', '4 min', '2.5 min', '3.2 min'];
+            document.getElementById('avgDelayTime').textContent = delays[Math.floor(Math.random() * delays.length)];
+            
+            // Update active buses count with slight variation
+            const currentBuses = parseInt(document.getElementById('activeBusesCount').textContent);
+            const busVariation = Math.floor(Math.random() * 3) - 1; // -1 to +1
+            const newBuses = Math.max(40, Math.min(50, currentBuses + busVariation));
+            document.getElementById('activeBusesCount').textContent = newBuses;
+        }, 5000); // Update every 5 seconds
+
+        // Route Editor Functions
+        function editRoute(routeId) {
+            console.log('Editing route:', routeId);
+            const routeItem = document.querySelector(`[data-route-id="${routeId}"]`);
+            
+            // Remove active class from all routes
+            document.querySelectorAll('.route-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            
+            // Add active class to selected route
+            routeItem.classList.add('active');
+            
+            // Initialize route editor map for this route
+            initializeRouteEditorMap(routeId);
+            
+            alert(`Route Editor opened for ${routeId}. Click on the map to add stops and modify the route.`);
+        }
+
+        function deleteRoute(routeId) {
+            if (confirm(`Are you sure you want to delete ${routeId}? This action cannot be undone.`)) {
+                const routeItem = document.querySelector(`[data-route-id="${routeId}"]`);
+                routeItem.style.animation = 'fadeOut 0.5s ease';
+                setTimeout(() => {
+                    routeItem.remove();
+                    alert(`${routeId} has been deleted successfully.`);
+                }, 500);
+            }
+        }
+
+        function activateRoute(routeId) {
+            if (confirm(`Activate ${routeId}? This will start bus services on this route.`)) {
+                const routeItem = document.querySelector(`[data-route-id="${routeId}"]`);
+                const statusSpan = routeItem.querySelector('.route-status');
+                statusSpan.textContent = 'Active';
+                statusSpan.className = 'route-status active';
+                
+                // Replace activate button with delete button
+                const activateBtn = routeItem.querySelector('.btn-activate');
+                activateBtn.outerHTML = '<button class="btn btn-small btn-delete" onclick="deleteRoute(\'' + routeId + '\')">🗑️ Delete</button>';
+                
+                alert(`${routeId} has been activated successfully!`);
+            }
+        }
+
+        function initializeRouteEditorMap(routeId) {
+            const mapContainer = document.getElementById('routeEditorMap');
+            
+            if (typeof L !== 'undefined') {
+                // Clear existing map
+                mapContainer.innerHTML = '';
+                
+                // Create new map
+                const routeMap = L.map('routeEditorMap').setView([19.0760, 72.8777], 12);
+                
+                // Add tiles
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(routeMap);
+                
+                // Add sample route stops based on routeId
+                const routeStops = getRouteStops(routeId);
+                routeStops.forEach((stop, index) => {
+                    const stopIcon = L.divIcon({
+                        html: `<div style="background: #667eea; color: white; border-radius: 50%; width: 25px; height: 25px; display: flex; align-items: center; justify-content: center; font-weight: bold;">${index + 1}</div>`,
+                        iconSize: [25, 25],
+                        className: 'route-stop'
+                    });
+                    
+                    L.marker([stop.lat, stop.lng], { icon: stopIcon })
+                        .addTo(routeMap)
+                        .bindPopup(`<b>Stop ${index + 1}</b><br>${stop.name}`);
+                });
+                
+                console.log(`Route editor map initialized for ${routeId}`);
+            } else {
+                mapContainer.innerHTML = `<div style="padding: 20px; text-align: center;">
+                    <h4>Route Editor - ${routeId}</h4>
+                    <p>Interactive route editing for ${routeId}<br>Add stops, modify path, set schedules</p>
+                </div>`;
+            }
+        }
+
+        function getRouteStops(routeId) {
+            const routes = {
+                'route-1': [
+                    { lat: 19.0760, lng: 72.8777, name: 'Mumbai Central' },
+                    { lat: 19.0896, lng: 72.8656, name: 'Grant Road' },
+                    { lat: 19.1136, lng: 72.8697, name: 'Dadar' }
+                ],
+                'route-2': [
+                    { lat: 19.1136, lng: 72.8697, name: 'Dadar' },
+                    { lat: 19.0896, lng: 72.8656, name: 'Airport Terminal 1' },
+                    { lat: 19.0330, lng: 72.8569, name: 'Airport Terminal 2' }
+                ],
+                'route-3': [
+                    { lat: 18.9220, lng: 72.8347, name: 'Nariman Point' },
+                    { lat: 18.9388, lng: 72.8346, name: 'Fort' },
+                    { lat: 18.9647, lng: 72.8258, name: 'CST' }
+                ]
+            };
+            return routes[routeId] || [];
+        }
+
+        // Create Route Button
+        document.getElementById('createRouteBtn').addEventListener('click', function() {
+            const routeName = prompt('Enter new route name:');
+            if (routeName) {
+                alert(`Creating new route: ${routeName}\nThis will open the route planning interface where you can:\n• Select start and end points\n• Add intermediate stops\n• Set bus schedules\n• Configure route parameters`);
+                // Here you would typically open a route creation modal
+            }
+        });
+
+        // Add Stop Button
+        document.getElementById('addStopBtn').addEventListener('click', function() {
+            alert('Click on the map to add a new bus stop at that location.');
+        });
+
+        // Save Route Button
+        document.getElementById('saveRouteBtn').addEventListener('click', function() {
+            if (confirm('Save all changes to the current route?')) {
+                alert('Route changes saved successfully!');
+            }
+        });
+
+        // Cancel Edit Button
+        document.getElementById('cancelEditBtn').addEventListener('click', function() {
+            if (confirm('Cancel editing? All unsaved changes will be lost.')) {
+                // Reset map view
+                document.getElementById('routeEditorMap').innerHTML = `
+                    <div style="padding: 20px; text-align: center; color: #6c757d;">
+                        <h4>🗺️ Route Map Editor</h4>
+                        <p>Select a route from the left panel to start editing</p>
+                    </div>
+                `;
+            }
+        });
+
+        // Analytics Functions
+        function initializeAnalyticsCharts() {
+            if (typeof Chart === 'undefined') {
+                console.log('Chart.js not loaded, using placeholder charts');
+                return;
+            }
+
+            // Passenger Flow Chart
+            const passengerCtx = document.getElementById('passengerFlowChart');
+            if (passengerCtx) {
+                new Chart(passengerCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['6 AM', '8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM', '10 PM'],
+                        datasets: [{
+                            label: 'Passengers per Hour',
+                            data: [450, 2847, 1820, 1650, 892, 1980, 2650, 1420, 680],
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#667eea',
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: 'rgba(0,0,0,0.1)' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Route Performance Chart
+            const routeCtx = document.getElementById('routePerformanceChart');
+            if (routeCtx) {
+                new Chart(routeCtx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Route 1', 'Route 2', 'Route 3', 'Route 4', 'Route 5'],
+                        datasets: [{
+                            label: 'On-Time Performance (%)',
+                            data: [95, 88, 78, 92, 85],
+                            backgroundColor: [
+                                '#28a745',
+                                '#17a2b8',
+                                '#ffc107',
+                                '#28a745',
+                                '#17a2b8'
+                            ],
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                grid: { color: 'rgba(0,0,0,0.1)' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Delay Analysis Chart
+            const delayCtx = document.getElementById('delayAnalysisChart');
+            if (delayCtx) {
+                new Chart(delayCtx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['On Time (≤2 min)', 'Minor Delay (2-5 min)', 'Major Delay (>5 min)'],
+                        datasets: [{
+                            data: [65, 25, 10],
+                            backgroundColor: ['#28a745', '#ffc107', '#dc3545'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { fontSize: 12 }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Prediction Accuracy Chart
+            const predictionCtx = document.getElementById('predictionAccuracyChart');
+            if (predictionCtx) {
+                new Chart(predictionCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'This Week'],
+                        datasets: [{
+                            label: 'Accuracy %',
+                            data: [82.1, 84.7, 85.2, 84.9, 87.3],
+                            borderColor: '#764ba2',
+                            backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#764ba2',
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            y: {
+                                min: 80,
+                                max: 90,
+                                grid: { color: 'rgba(0,0,0,0.1)' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+
+            console.log('✅ Analytics charts initialized');
+        }
+
+        // Time Range Filter
+        document.getElementById('timeRange').addEventListener('change', function() {
+            const selectedRange = this.value;
+            console.log('Time range changed to:', selectedRange);
+            // Here you would typically reload data for the selected time range
+            alert(`Analytics updated for: ${selectedRange}`);
+        });
+
+        // Refresh Analytics Button
+        document.getElementById('refreshAnalytics').addEventListener('click', function() {
+            console.log('Refreshing analytics data...');
+            
+            // Simulate data refresh with loading state
+            this.innerHTML = '🔄 Loading...';
+            this.disabled = true;
+            
+            setTimeout(() => {
+                this.innerHTML = '🔄 Refresh';
+                this.disabled = false;
+                alert('Analytics data refreshed successfully!');
+            }, 2000);
+        });
+
+        // Performance Monitoring Functions
+        function initializePerformanceMonitoring() {
+            // Initialize system metrics chart
+            if (typeof Chart !== 'undefined') {
+                const ctx = document.getElementById('systemMetricsChart');
+                if (ctx) {
+                    new Chart(ctx.getContext('2d'), {
+                        type: 'line',
+                        data: {
+                            labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'],
+                            datasets: [{
+                                label: 'Response Time (ms)',
+                                data: [95, 87, 142, 156, 178, 134, 98],
+                                borderColor: '#667eea',
+                                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                tension: 0.4,
+                                fill: true,
+                                yAxisID: 'y'
+                            }, {
+                                label: 'Active Connections',
+                                data: [1200, 890, 2847, 3421, 3156, 2456, 1567],
+                                borderColor: '#28a745',
+                                backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                                tension: 0.4,
+                                fill: false,
+                                yAxisID: 'y1'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'top'
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    type: 'linear',
+                                    display: true,
+                                    position: 'left',
+                                    title: {
+                                        display: true,
+                                        text: 'Response Time (ms)'
+                                    }
+                                },
+                                y1: {
+                                    type: 'linear',
+                                    display: true,
+                                    position: 'right',
+                                    title: {
+                                        display: true,
+                                        text: 'Active Connections'
+                                    },
+                                    grid: {
+                                        drawOnChartArea: false,
+                                    },
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Start real-time metric updates
+            startMetricUpdates();
+            console.log('✅ Performance monitoring initialized');
+        }
+
+        function startMetricUpdates() {
+            setInterval(() => {
+                updateMetrics();
+            }, 10000); // Update every 10 seconds
+        }
+
+        function updateMetrics() {
+            // Update API Response Time
+            const currentResponseTime = 127 + Math.floor(Math.random() * 40) - 20;
+            document.getElementById('apiResponseTime').textContent = currentResponseTime + 'ms';
+
+            // Update Active Connections
+            const currentConnections = 2847 + Math.floor(Math.random() * 200) - 100;
+            document.getElementById('activeConnections').textContent = currentConnections.toLocaleString();
+
+            // Update resource meters with slight variations
+            updateResourceMeter('cpu', 42 + Math.floor(Math.random() * 20) - 10);
+            updateResourceMeter('memory', 68 + Math.floor(Math.random() * 10) - 5);
+            updateResourceMeter('disk', 34 + Math.floor(Math.random() * 6) - 3);
+            updateResourceMeter('network', 56 + Math.floor(Math.random() * 30) - 15);
+        }
+
+        function updateResourceMeter(type, percentage) {
+            const meterFill = document.querySelector(`.meter-fill.${type}`);
+            const meterValue = meterFill.parentElement.parentElement.querySelector('.meter-value');
+            
+            if (meterFill && meterValue) {
+                meterFill.style.width = Math.max(0, Math.min(100, percentage)) + '%';
+                meterValue.textContent = Math.round(percentage) + '%';
+            }
+        }
+
+        // Performance Controls
+        document.getElementById('performanceRefresh').addEventListener('click', function() {
+            console.log('Refreshing performance metrics...');
+            
+            this.innerHTML = '🔄 Refreshing...';
+            this.disabled = true;
+            
+            // Simulate refresh
+            setTimeout(() => {
+                updateMetrics();
+                this.innerHTML = '🔄 Refresh Metrics';
+                this.disabled = false;
+                
+                // Show success notification
+                const notification = document.createElement('div');
+                notification.innerHTML = '✅ Performance metrics refreshed successfully!';
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: #28a745;
+                    color: white;
+                    padding: 15px 20px;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                    z-index: 1000;
+                    font-size: 0.9rem;
+                `;
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    notification.remove();
+                }, 3000);
+            }, 1500);
+        });
+
+        document.getElementById('exportMetrics').addEventListener('click', function() {
+            // Simulate data export
+            const csvData = `Metric,Value,Timestamp
+API Response Time,127ms,${new Date().toISOString()}
+Prediction Accuracy,87.3%,${new Date().toISOString()}
+System Uptime,99.97%,${new Date().toISOString()}
+Active Connections,2847,${new Date().toISOString()}
+CPU Usage,42%,${new Date().toISOString()}
+Memory Usage,68%,${new Date().toISOString()}`;
+
+            const blob = new Blob([csvData], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `performance-metrics-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            
+            alert('Performance metrics exported successfully!');
+        });
+
+        // Settings Functions  
+        function saveSettings() {
+            // Collect all settings values
+            const settings = {
+                systemName: document.getElementById('systemName').value,
+                updateInterval: document.getElementById('updateInterval').value,
+                alertsEnabled: document.getElementById('alertsEnabled').checked,
+                emailNotifications: document.getElementById('emailNotifications').checked,
+                alertThreshold: document.getElementById('alertThreshold').value,
+                backupFrequency: document.getElementById('backupFrequency').value,
+                dataRetention: document.getElementById('dataRetention').value,
+                apiKey: document.getElementById('apiKey').value,
+                rateLimit: document.getElementById('rateLimit').value,
+                apiLogging: document.getElementById('apiLogging').checked
+            };
+
+            // Simulate saving to backend
+            console.log('Saving settings:', settings);
+            
+            // Show success message
+            const notification = document.createElement('div');
+            notification.innerHTML = '✅ Settings saved successfully!';
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: #28a745;
+                color: white;
+                padding: 15px 20px;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                z-index: 1000;
+                font-weight: 600;
+            `;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        function resetSettings() {
+            if (confirm('Are you sure you want to reset all settings to default values?')) {
+                // Reset form values
+                document.getElementById('systemName').value = 'Mumbai Transport Tracker';
+                document.getElementById('updateInterval').value = '10';
+                document.getElementById('alertsEnabled').checked = true;
+                document.getElementById('emailNotifications').checked = true;
+                document.getElementById('alertThreshold').value = '80';
+                document.getElementById('backupFrequency').value = 'daily';
+                document.getElementById('dataRetention').value = '90';
+                document.getElementById('apiKey').value = 'sk_prod_••••••••••••••••';
+                document.getElementById('rateLimit').value = '1000';
+                document.getElementById('apiLogging').checked = true;
+                
+                // Update slider display
+                document.querySelector('.slider-value').textContent = '80%';
+                
+                alert('Settings have been reset to default values.');
+            }
+        }
+
+        function restartSystem() {
+            if (confirm('⚠️ This will restart the entire system and may cause temporary downtime. Continue?')) {
+                const button = event.target;
+                button.innerHTML = '⏳ Restarting System...';
+                button.disabled = true;
+                
+                // Simulate system restart
+                setTimeout(() => {
+                    alert('System restart completed successfully!');
+                    button.innerHTML = '⚠️ Restart System';
+                    button.disabled = false;
+                }, 5000);
+            }
+        }
+
+        function exportSystemData() {
+            // Simulate data export
+            const exportData = {
+                timestamp: new Date().toISOString(),
+                routes: ['Route A', 'Route B', 'Route C'],
+                buses: 45,
+                totalRides: 12847,
+                settings: 'Current system configuration'
+            };
+
+            const dataStr = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `system-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            
+            alert('System data exported successfully!');
+        }
+
+        function clearOldData() {
+            if (confirm('This will permanently delete data older than the retention period. Continue?')) {
+                // Simulate data cleanup
+                const notification = document.createElement('div');
+                notification.innerHTML = '🗑️ Cleaning up old data...';
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: #ffc107;
+                    color: #212529;
+                    padding: 15px 20px;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                    z-index: 1000;
+                    font-weight: 600;
+                `;
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    notification.innerHTML = '✅ Old data cleared successfully!';
+                    notification.style.background = '#28a745';
+                    notification.style.color = 'white';
+                    
+                    setTimeout(() => {
+                        notification.remove();
+                    }, 2000);
+                }, 3000);
+            }
+        }
+
+        function addNewUser() {
+            const email = prompt('Enter new user email:');
+            if (email && email.includes('@')) {
+                const role = prompt('Enter user role (Administrator, Fleet Operator, Viewer):') || 'Viewer';
+                
+                // Create new user element
+                const userList = document.querySelector('.user-list');
+                const newUser = document.createElement('div');
+                newUser.className = 'user-item';
+                newUser.innerHTML = `
+                    <div class="user-info">
+                        <span class="user-name">${email}</span>
+                        <span class="user-role">${role}</span>
+                    </div>
+                    <div class="user-status active">Active</div>
+                `;
+                userList.appendChild(newUser);
+                
+                alert(`User ${email} added successfully with role: ${role}`);
+            } else if (email) {
+                alert('Please enter a valid email address.');
+            }
+        }
+
+        // Initialize slider value display
+        document.getElementById('alertThreshold').addEventListener('input', function() {
+            document.querySelector('.slider-value').textContent = this.value + '%';
+        });
+
+        // Login Form Functions
+        function setupLoginForm() {
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                loginForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    handleLogin();
+                });
+                console.log('✅ Login form event listener added');
+            }
+        }
+
+        function handleLogin() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('loginError');
+            
+            console.log('🔄 Processing login...');
+            
+            // Simple credential check (you can enhance this with Firebase auth)
+            if (email === 'sks2006@gmail.com' && password === 'sks@2006') {
+                console.log('✅ Login successful');
+                
+                // Store authentication state
+                localStorage.setItem('adminToken', 'authenticated');
+                localStorage.setItem('adminUser', email);
+                
+                // Hide login form and show dashboard
+                hideLoginForm();
+                
+                // Update admin name display
+                document.getElementById('adminName').textContent = 'Admin User';
+                
+                // Show success message
+                const successMessage = document.createElement('div');
+                successMessage.innerHTML = '✅ Login successful! Welcome to Admin Dashboard';
+                successMessage.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: #28a745;
+                    color: white;
+                    padding: 15px 20px;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                    z-index: 1000;
+                    font-weight: 600;
+                `;
+                document.body.appendChild(successMessage);
+                
+                setTimeout(() => {
+                    successMessage.remove();
+                }, 3000);
+                
+            } else {
+                console.log('❌ Login failed');
+                errorDiv.textContent = 'Invalid email or password. Use: sks2006@gmail.com / sks@2006';
+                errorDiv.style.display = 'block';
+                
+                // Clear password field
+                document.getElementById('password').value = '';
+            }
+        }
+
+
+
+        console.log('🎉 Mumbai Railway Admin Dashboard initialized successfully!');
+    </script>
+</body>
+</html>

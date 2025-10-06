@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Modal Route Planner - Mumbai Transport</title>
+    
+    <!-- CSS -->
+    <link rel="stylesheet" href="css/passenger.css">
+    <link rel="stylesheet" href="css/multiModalRouting.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Daily Data Logger Service -->
+    <script src="../services/dailyDataLogger.js"></script>
+</head>
+<body>
+    <div class="route-planner-enhanced">
+        <h2>🚆🚌 Multi-Modal Route Planner</h2>
+        
+        <!-- Input Section -->
+        <div class="route-inputs">
+            <!-- Origin -->
+            <div class="input-group">
+                <label for="origin">📍 From (Starting Point)</label>
+                <div style="display: flex; gap: 10px;">
+                    <select id="origin" style="flex: 1;">
+                        <option value="">-- Select Origin --</option>
+                    </select>
+                    <button onclick="useMyLocation()" style="padding: 10px 20px; background: #4CAF50; color: white; border: none; border-radius: 8px; cursor: pointer; white-space: nowrap;">
+                        📍 Use My Location
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Destination -->
+            <div class="input-group">
+                <label for="destination">🎯 To (Destination)</label>
+                <select id="destination">
+                    <option value="">-- Select Destination --</option>
+                </select>
+                <span class="location-icon">🎯</span>
+            </div>
+            
+            <!-- Optimization Preference -->
+            <div class="input-group">
+                <label for="optimizeFor">⚙️ Optimize For</label>
+                <select id="optimizeFor">
+                    <option value="time">⏱️ Fastest Route (Time)</option>
+                    <option value="cost">💰 Cheapest Route (Cost)</option>
+                    <option value="distance">📏 Shortest Distance</option>
+                </select>
+            </div>
+            
+            <!-- Mode Selector -->
+            <div class="input-group">
+                <label>🚀 Transport Modes (Select at least one)</label>
+                <div class="mode-selector">
+                    <div class="mode-checkbox">
+                        <label>
+                            <input type="checkbox" name="mode" value="BUS" checked>
+                            <span>🚌 Bus</span>
+                        </label>
+                    </div>
+                    <div class="mode-checkbox">
+                        <label>
+                            <input type="checkbox" name="mode" value="TRAIN" checked>
+                            <span>🚆 Train</span>
+                        </label>
+                    </div>
+                    <div class="mode-checkbox">
+                        <label>
+                            <input type="checkbox" name="mode" value="METRO" checked>
+                            <span>🚇 Metro</span>
+                        </label>
+                    </div>
+                    <div class="mode-checkbox">
+                        <label>
+                            <input type="checkbox" name="mode" value="WALK" checked>
+                            <span>🚶 Walk</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Search Button -->
+            <button class="search-button" onclick="findRoutes()">
+                🔍 Find Best Routes
+            </button>
+        </div>
+        
+        <!-- Results Section -->
+        <div id="route-results" class="route-results">
+            <!-- Routes will be displayed here -->
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script src="js/multiModalRouting.js"></script>
+    <script>
+        // ====================================================================
+        // UI INITIALIZATION
+        // ====================================================================
+        
+        // Populate location dropdowns
+        function populateLocations() {
+            const locations = Object.keys(MUMBAI_LOCATIONS).sort();
+            const originSelect = document.getElementById('origin');
+            const destSelect = document.getElementById('destination');
+            
+            locations.forEach(loc => {
+                const locData = MUMBAI_LOCATIONS[loc];
+                const optionText = `${locData.icon || '📍'} ${loc} (${locData.zone})`;
+                
+                // Origin
+                const option1 = document.createElement('option');
+                option1.value = loc;
+                option1.textContent = optionText;
+                originSelect.appendChild(option1);
+                
+                // Destination
+                const option2 = document.createElement('option');
+                option2.value = loc;
+                option2.textContent = optionText;
+                destSelect.appendChild(option2);
+            });
+        }
+        
+        // ====================================================================
+        // FIND ROUTES
+        // ====================================================================
+        function findRoutes() {
+            const origin = document.getElementById('origin').value;
+            const destination = document.getElementById('destination').value;
+            const optimizeFor = document.getElementById('optimizeFor').value;
+            const resultsDiv = document.getElementById('route-results');
+            
+            // Validation
+            if (!origin || !destination) {
+                resultsDiv.innerHTML = `
+                    <div class="no-results">
+                        <div class="no-results-icon">⚠️</div>
+                        <h3>Please Select Both Origin and Destination</h3>
+                    </div>
+                `;
+                return;
+            }
+            
+            if (origin === destination) {
+                resultsDiv.innerHTML = `
+                    <div class="no-results">
+                        <div class="no-results-icon">😅</div>
+                        <h3>You're Already There!</h3>
+                        <p>Origin and destination are the same.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Show loading
+            resultsDiv.innerHTML = `
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    <p>Finding best routes...</p>
+                </div>
+            `;
+            
+            // Calculate routes
+            setTimeout(() => {
+                const routes = routePlanner.findAllRoutes(origin, destination, optimizeFor);
+                
+                // Log route search to daily data logger
+                if (window.dailyDataLogger) {
+                    window.dailyDataLogger.logRouteSearch({
+                        origin: origin,
+                        destination: destination,
+                        optimizeFor: optimizeFor,
+                        resultsCount: routes ? routes.length : 0
+                    });
+                }
+                
+                if (!routes || routes.length === 0) {
+                    resultsDiv.innerHTML = `
+                        <div class="no-results">
+                            <div class="no-results-icon">😕</div>
+                            <h3>No Routes Found</h3>
+                            <p>Unable to find a route between these locations.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                displayRoutes(routes, origin, destination);
+            }, 500);
+        }
+        
+        // ====================================================================
+        // DISPLAY ROUTES
+        // ====================================================================
+        function displayRoutes(routes, origin, destination) {
+            const resultsDiv = document.getElementById('route-results');
+            let html = '';
+            
+            routes.forEach((route, index) => {
+                const badgeType = route.recommended ? 'recommended' : route.type;
+                const badgeText = route.recommended ? '⭐ Recommended' : 
+                                 route.type === 'cheapest' ? '💰 Cheapest' : 
+                                 route.type === 'shortest' ? '📏 Shortest' : route.type;
+                
+                html += `
+                    <div class="route-option">
+                        <!-- Header -->
+                        <div class="route-header">
+                            <span class="route-title">Option ${index + 1}: ${getRouteDescription(route)}</span>
+                            <span class="route-badge ${badgeType}">${badgeText}</span>
+                        </div>
+                        
+                        <!-- Summary -->
+                        <div class="route-summary">
+                            <div class="summary-item">
+                                <span class="summary-icon">⏱️</span>
+                                <span><span class="summary-value">${route.totalTime}</span> min</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-icon">💰</span>
+                                <span>₹<span class="summary-value">${route.totalCost}</span></span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-icon">📏</span>
+                                <span><span class="summary-value">${route.totalDistance}</span> km</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-icon">🔄</span>
+                                <span><span class="summary-value">${route.transfers}</span> transfer${route.transfers !== 1 ? 's' : ''}</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Segments -->
+                        <div class="route-segments">
+                            ${generateSegmentsHTML(route.segments)}
+                        </div>
+                        
+                        <!-- Select Button -->
+                        <button class="select-route-btn" onclick="selectRoute(${index})">
+                            ✅ Select This Route
+                        </button>
+                    </div>
+                `;
+            });
+            
+            resultsDiv.innerHTML = html;
+        }
+        
+        // ====================================================================
+        // GENERATE SEGMENTS HTML
+        // ====================================================================
+        function generateSegmentsHTML(segments) {
+            let html = '';
+            let lastMode = null;
+            
+            segments.forEach((segment, index) => {
+                const modeClass = segment.mode.toLowerCase();
+                
+                // Add transfer indicator
+                if (lastMode && lastMode !== segment.mode) {
+                    html += `
+                        <div class="segment transfer">
+                            <span class="mode-icon">🔄</span>
+                            <div class="segment-details">
+                                <strong>Transfer</strong>
+                                <p>Change from ${lastMode} to ${segment.modeName}</p>
+                                <small>~3 minutes transfer time</small>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                html += `
+                    <div class="segment ${modeClass}">
+                        <span class="mode-icon">${segment.modeIcon}</span>
+                        <div class="segment-details">
+                            <strong>${segment.modeName}</strong>
+                            <p>${segment.from} → ${segment.to}</p>
+                            <div class="segment-stats">
+                                <span class="stat-badge">⏱️ ${segment.travelTime} min</span>
+                                <span class="stat-badge">📏 ${segment.distance} km</span>
+                                <span class="stat-badge">💰 ₹${segment.cost}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                lastMode = segment.mode;
+            });
+            
+            return html;
+        }
+        
+        // ====================================================================
+        // GET ROUTE DESCRIPTION
+        // ====================================================================
+        function getRouteDescription(route) {
+            const modes = [...new Set(route.segments.map(s => s.modeName))];
+            if (modes.length === 1) {
+                return `${modes[0]} Only`;
+            }
+            return modes.join(' + ');
+        }
+        
+        // ====================================================================
+        // SELECT ROUTE
+        // ====================================================================
+        function selectRoute(index) {
+            alert(`Route ${index + 1} selected! Proceeding to booking...`);
+            // TODO: Implement booking flow
+        }
+        
+        // ====================================================================
+        // USE MY LOCATION
+        // ====================================================================
+        function useMyLocation() {
+            const button = event.target;
+            button.textContent = '⏳ Getting location...';
+            button.disabled = true;
+            
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by your browser');
+                button.textContent = '📍 Use My Location';
+                button.disabled = false;
+                return;
+            }
+            
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    const userLat = position.coords.latitude;
+                    const userLon = position.coords.longitude;
+                    
+                    // Find nearest location
+                    const nearest = findNearestLocation(userLat, userLon);
+                    
+                    if (nearest) {
+                        document.getElementById('origin').value = nearest.name;
+                        alert(`📍 Using nearest location: ${nearest.name}\n(${nearest.distance.toFixed(2)} km away)`);
+                    }
+                    
+                    button.textContent = '✅ Location Found';
+                    setTimeout(() => {
+                        button.textContent = '📍 Use My Location';
+                        button.disabled = false;
+                    }, 2000);
+                },
+                error => {
+                    alert('Unable to get your location. Please select manually.');
+                    button.textContent = '📍 Use My Location';
+                    button.disabled = false;
+                }
+            );
+        }
+        
+        // ====================================================================
+        // FIND NEAREST LOCATION
+        // ====================================================================
+        function findNearestLocation(userLat, userLon) {
+            let nearest = null;
+            let minDistance = Infinity;
+            
+            for (const [name, loc] of Object.entries(MUMBAI_LOCATIONS)) {
+                const distance = calculateDistance(userLat, userLon, loc.lat, loc.lng);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    nearest = { name, distance, ...loc };
+                }
+            }
+            
+            return nearest;
+        }
+        
+        // ====================================================================
+        // INITIALIZE ON LOAD
+        // ====================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            populateLocations();
+            
+            // Set default example
+            document.getElementById('origin').value = 'Lokhandwala';
+            document.getElementById('destination').value = 'Churchgate';
+            
+            console.log('✅ Multi-Modal Route Planner UI Loaded');
+        });
+    </script>
+</body>
+</html>

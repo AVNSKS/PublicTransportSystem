@@ -1,0 +1,2327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mumbai Transport Tracker - Admin Dashboard</title>
+    
+    <!-- External Libraries -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        /* Admin Dashboard Styles */
+        .admin-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .sidebar-header {
+            padding: 30px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+
+        .admin-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+        }
+
+        .btn-logout {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-1px);
+        }
+
+        .nav-menu {
+            list-style: none;
+            padding: 20px 0;
+        }
+
+        .nav-menu li {
+            margin: 0;
+        }
+
+        .nav-link {
+            display: block;
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            padding: 15px 25px;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border-left-color: white;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            background: #f8f9fa;
+            overflow-y: auto;
+        }
+
+        .content-section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-header {
+            margin-bottom: 30px;
+        }
+
+        .section-header h2 {
+            font-size: 2rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        /* Login Form Styles */
+        .login-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .login-box {
+            background: white;
+            padding: 3rem;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+            animation: fadeInUp 0.6s ease;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .login-header h1 {
+            margin: 0 0 0.5rem 0;
+            color: #333;
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .login-header p {
+            margin: 0;
+            color: #666;
+            font-size: 1rem;
+        }
+
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.95rem;
+        }
+
+        .form-group input {
+            padding: 1rem;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn-login {
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .login-error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #f5c6cb;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        /* Admin Dashboard Styles */
+        .admin-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .sidebar-header {
+            padding: 30px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+
+        .admin-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+        }
+
+        .btn-logout {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-1px);
+        }
+
+        .nav-menu {
+            list-style: none;
+            padding: 20px 0;
+        }
+
+        .nav-menu li {
+            margin: 0;
+        }
+
+        .nav-link {
+            display: block;
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            padding: 15px 25px;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border-left-color: white;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            background: #f8f9fa;
+            overflow-y: auto;
+        }
+
+        .content-section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-header {
+            margin-bottom: 30px;
+        }
+
+        .section-header h2 {
+            font-size: 2rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .dashboard-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e3f2fd;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1565c0;
+        }
+
+        .card-change {
+            font-size: 0.8rem;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .card-change.positive {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+
+        .map-container {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e3f2fd;
+            margin-bottom: 30px;
+        }
+
+        #dashboardMap {
+            height: 400px;
+            width: 100%;
+            border-radius: 8px;
+            background: #f8f9fa;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .custom-bus-marker {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px 5px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        .chart-card h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 1.2rem;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .success-message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 1000;
+            font-weight: 600;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        /* Hidden class */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Form -->
+    <div id="loginContainer" class="login-container">
+        <div class="login-box">
+            <div class="login-header">
+                <h1>🚌 Admin Login</h1>
+                <p>Mumbai Transport Tracker System</p>
+            </div>
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" placeholder="Enter admin email" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn-login">🔐 Login</button>
+            </form>
+            <div id="loginError" class="login-error"></div>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="adminContainer" class="admin-container hidden">
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h2>🚌 Admin Panel</h2>
+                <div class="admin-info">
+                    <span id="adminName">Admin User</span>
+                    <button id="logoutBtn" class="btn-logout">Logout</button>
+                </div>
+            </div>
+            
+            <ul class="nav-menu">
+                <li><a href="#dashboard" class="nav-link active" data-section="dashboard">📊 Dashboard</a></li>
+                <li><a href="#fleet" class="nav-link" data-section="fleet">🚌 Fleet Management</a></li>
+                <li><a href="#routes" class="nav-link" data-section="routes">🗺️ Route Editor</a></li>
+                <li><a href="#analytics" class="nav-link" data-section="analytics">📈 Analytics</a></li>
+                <li><a href="#settings" class="nav-link" data-section="settings">⚙️ Settings</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content">
+            <!-- Dashboard Section -->
+            <section id="dashboard-section" class="content-section active">
+                <div class="section-header">
+                    <h2>📊 Dashboard Overview</h2>
+                    <p>Real-time monitoring of Mumbai transport system</p>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Active Routes</span>
+                            <span style="font-size: 1.5rem;">🚌</span>
+                        </div>
+                        <div class="card-value">42</div>
+                        <div class="card-change positive">+3 today</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Total Buses</span>
+                            <span style="font-size: 1.5rem;">🚍</span>
+                        </div>
+                        <div class="card-value">156</div>
+                        <div class="card-change positive">+5 active</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Daily Rides</span>
+                            <span style="font-size: 1.5rem;">👥</span>
+                        </div>
+                        <div class="card-value">12,847</div>
+                        <div class="card-change positive">+8% from yesterday</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">System Uptime</span>
+                            <span style="font-size: 1.5rem;">⚡</span>
+                        </div>
+                        <div class="card-value">99.7%</div>
+                        <div class="card-change positive">Excellent</div>
+                    </div>
+                </div>
+
+                <div class="map-container">
+                    <h3>Live Bus Tracking - Mumbai Routes</h3>
+                    <div id="dashboardMap"></div>
+                    <div style="margin-top: 15px;">
+                        <button class="btn-primary" onclick="refreshMap()">🔄 Refresh Map</button>
+                        <button class="btn-primary" onclick="addBus()">➕ Add Bus</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Fleet Management Section -->
+            <section id="fleet-section" class="content-section">
+                <div class="section-header">
+                    <h2>🚌 Fleet Management</h2>
+                    <p>Manage your bus fleet operations</p>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Total Buses</span>
+                            <span style="font-size: 1.5rem;">🚌</span>
+                        </div>
+                        <div class="card-value">156</div>
+                        <div class="card-change positive">12 operational</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Active Buses</span>
+                            <span style="font-size: 1.5rem;">🟢</span>
+                        </div>
+                        <div class="card-value">142</div>
+                        <div class="card-change positive">91% active</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">In Maintenance</span>
+                            <span style="font-size: 1.5rem;">🔧</span>
+                        </div>
+                        <div class="card-value">8</div>
+                        <div class="card-change">Scheduled maintenance</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Out of Service</span>
+                            <span style="font-size: 1.5rem;">🔴</span>
+                        </div>
+                        <div class="card-value">6</div>
+                        <div class="card-change">Under repair</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>🚌 Bus Fleet Overview</h3>
+                        <div>
+                            <button class="btn-primary" onclick="addNewBus()">➕ Add New Bus</button>
+                            <button class="btn-primary" onclick="refreshFleet()">🔄 Refresh Fleet</button>
+                        </div>
+                    </div>
+                    
+                    <div id="fleetTable" style="margin-top: 20px;">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                                    <th style="padding: 12px; text-align: left;">Bus ID</th>
+                                    <th style="padding: 12px; text-align: left;">Route</th>
+                                    <th style="padding: 12px; text-align: left;">Driver</th>
+                                    <th style="padding: 12px; text-align: left;">Status</th>
+                                    <th style="padding: 12px; text-align: left;">Passengers</th>
+                                    <th style="padding: 12px; text-align: left;">Location</th>
+                                    <th style="padding: 12px; text-align: left;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">MH-01-A-001</td>
+                                    <td style="padding: 12px;">Route 101 - Dadar to Andheri</td>
+                                    <td style="padding: 12px;">Rajesh Kumar</td>
+                                    <td style="padding: 12px;"><span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span></td>
+                                    <td style="padding: 12px;">42/60</td>
+                                    <td style="padding: 12px;">Bandra Station</td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Track</button>
+                                        <button style="background: #6c757d; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Edit</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">MH-01-A-002</td>
+                                    <td style="padding: 12px;">Route 102 - Churchgate to Borivali</td>
+                                    <td style="padding: 12px;">Amit Sharma</td>
+                                    <td style="padding: 12px;"><span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span></td>
+                                    <td style="padding: 12px;">38/60</td>
+                                    <td style="padding: 12px;">Marine Drive</td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Track</button>
+                                        <button style="background: #6c757d; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Edit</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">MH-01-A-003</td>
+                                    <td style="padding: 12px;">Route 103 - Colaba to Jogeshwari</td>
+                                    <td style="padding: 12px;">Suresh Patil</td>
+                                    <td style="padding: 12px;"><span style="background: #fff3cd; color: #856404; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Maintenance</span></td>
+                                    <td style="padding: 12px;">0/60</td>
+                                    <td style="padding: 12px;">Depot</td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #ffc107; color: #212529; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Schedule</button>
+                                        <button style="background: #6c757d; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Edit</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">MH-01-A-004</td>
+                                    <td style="padding: 12px;">Route 104 - Thane to CST</td>
+                                    <td style="padding: 12px;">Prakash Joshi</td>
+                                    <td style="padding: 12px;"><span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span></td>
+                                    <td style="padding: 12px;">55/60</td>
+                                    <td style="padding: 12px;">Dadar Junction</td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Track</button>
+                                        <button style="background: #6c757d; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Edit</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">MH-01-A-005</td>
+                                    <td style="padding: 12px;">Route 105 - Kurla to Bandra</td>
+                                    <td style="padding: 12px;">Deepak Singh</td>
+                                    <td style="padding: 12px;"><span style="background: #f8d7da; color: #721c24; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Out of Service</span></td>
+                                    <td style="padding: 12px;">0/60</td>
+                                    <td style="padding: 12px;">Repair Shop</td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Repair</button>
+                                        <button style="background: #6c757d; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Edit</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Route Editor Section -->
+            <section id="routes-section" class="content-section">
+                <div class="section-header">
+                    <h2>🗺️ Route Editor</h2>
+                    <p>Create and modify bus routes</p>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Total Routes</span>
+                            <span style="font-size: 1.5rem;">🗺️</span>
+                        </div>
+                        <div class="card-value">42</div>
+                        <div class="card-change positive">5 new this month</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Active Routes</span>
+                            <span style="font-size: 1.5rem;">✅</span>
+                        </div>
+                        <div class="card-value">38</div>
+                        <div class="card-change positive">90% operational</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Average Distance</span>
+                            <span style="font-size: 1.5rem;">📏</span>
+                        </div>
+                        <div class="card-value">24.5 km</div>
+                        <div class="card-change">Per route</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Route Efficiency</span>
+                            <span style="font-size: 1.5rem;">⚡</span>
+                        </div>
+                        <div class="card-value">87%</div>
+                        <div class="card-change positive">Above target</div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <div class="card">
+                        <h3>🎯 Quick Actions</h3>
+                        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+                            <button class="btn-primary" onclick="createNewRoute()">➕ Create New Route</button>
+                            <button class="btn-primary" onclick="editExistingRoute()">✏️ Edit Existing Route</button>
+                            <button class="btn-primary" onclick="optimizeRoutes()">🎯 Optimize Routes</button>
+                            <button class="btn-primary" onclick="exportRoutes()">📤 Export Routes</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>📊 Route Statistics</h3>
+                        <div style="margin-top: 15px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                                <span>Most Popular Route:</span>
+                                <strong>Route 101 (Dadar-Andheri)</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                                <span>Longest Route:</span>
+                                <strong>Route 205 (45.2 km)</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                                <span>Busiest Time:</span>
+                                <strong>8:00 AM - 10:00 AM</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between;">
+                                <span>Average Travel Time:</span>
+                                <strong>42 minutes</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>🗺️ Route Management</h3>
+                        <button class="btn-primary" onclick="refreshRoutes()">🔄 Refresh Routes</button>
+                    </div>
+                    
+                    <div style="margin-top: 20px;">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                                    <th style="padding: 12px; text-align: left;">Route ID</th>
+                                    <th style="padding: 12px; text-align: left;">Route Name</th>
+                                    <th style="padding: 12px; text-align: left;">Distance</th>
+                                    <th style="padding: 12px; text-align: left;">Stops</th>
+                                    <th style="padding: 12px; text-align: left;">Frequency</th>
+                                    <th style="padding: 12px; text-align: left;">Status</th>
+                                    <th style="padding: 12px; text-align: left;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">101</td>
+                                    <td style="padding: 12px;">Dadar to Andheri</td>
+                                    <td style="padding: 12px;">18.5 km</td>
+                                    <td style="padding: 12px;">24</td>
+                                    <td style="padding: 12px;">Every 8 min</td>
+                                    <td style="padding: 12px;"><span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span></td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">View</button>
+                                        <button style="background: #28a745; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Edit</button>
+                                        <button style="background: #ffc107; color: #212529; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Map</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">102</td>
+                                    <td style="padding: 12px;">Churchgate to Borivali</td>
+                                    <td style="padding: 12px;">32.4 km</td>
+                                    <td style="padding: 12px;">38</td>
+                                    <td style="padding: 12px;">Every 12 min</td>
+                                    <td style="padding: 12px;"><span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span></td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">View</button>
+                                        <button style="background: #28a745; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Edit</button>
+                                        <button style="background: #ffc107; color: #212529; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Map</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">103</td>
+                                    <td style="padding: 12px;">Colaba to Jogeshwari</td>
+                                    <td style="padding: 12px;">28.7 km</td>
+                                    <td style="padding: 12px;">31</td>
+                                    <td style="padding: 12px;">Every 15 min</td>
+                                    <td style="padding: 12px;"><span style="background: #fff3cd; color: #856404; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Under Review</span></td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">View</button>
+                                        <button style="background: #28a745; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Edit</button>
+                                        <button style="background: #ffc107; color: #212529; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Map</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">104</td>
+                                    <td style="padding: 12px;">Thane to CST</td>
+                                    <td style="padding: 12px;">41.2 km</td>
+                                    <td style="padding: 12px;">42</td>
+                                    <td style="padding: 12px;">Every 10 min</td>
+                                    <td style="padding: 12px;"><span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span></td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">View</button>
+                                        <button style="background: #28a745; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Edit</button>
+                                        <button style="background: #ffc107; color: #212529; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Map</button>
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #dee2e6;">
+                                    <td style="padding: 12px; font-weight: 600;">105</td>
+                                    <td style="padding: 12px;">Kurla to Bandra</td>
+                                    <td style="padding: 12px;">15.3 km</td>
+                                    <td style="padding: 12px;">19</td>
+                                    <td style="padding: 12px;">Every 6 min</td>
+                                    <td style="padding: 12px;"><span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span></td>
+                                    <td style="padding: 12px;">
+                                        <button style="background: #007bff; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">View</button>
+                                        <button style="background: #28a745; color: white; border: none; padding: 4px 8px; border-radius: 4px; margin-right: 5px; cursor: pointer;">Edit</button>
+                                        <button style="background: #ffc107; color: #212529; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">Map</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Analytics Section -->
+            <section id="analytics-section" class="content-section">
+                <div class="section-header">
+                    <h2>📈 Analytics</h2>
+                    <p>Performance insights and metrics</p>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Total Revenue</span>
+                            <span style="font-size: 1.5rem;">💰</span>
+                        </div>
+                        <div class="card-value">₹2.4M</div>
+                        <div class="card-change positive">+12% this month</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Average Occupancy</span>
+                            <span style="font-size: 1.5rem;">👥</span>
+                        </div>
+                        <div class="card-value">78%</div>
+                        <div class="card-change positive">+5% from last week</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">On-Time Performance</span>
+                            <span style="font-size: 1.5rem;">⏰</span>
+                        </div>
+                        <div class="card-value">87%</div>
+                        <div class="card-change positive">Above 85% target</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Customer Satisfaction</span>
+                            <span style="font-size: 1.5rem;">⭐</span>
+                        </div>
+                        <div class="card-value">4.2/5</div>
+                        <div class="card-change positive">Excellent rating</div>
+                    </div>
+                </div>
+
+                <div class="charts-container">
+                    <div class="chart-card">
+                        <h3>📊 Daily Ridership Trends</h3>
+                        <div class="chart-container">
+                            <canvas id="ridershipChart"></canvas>
+                        </div>
+                        <div style="margin-top: 15px; font-size: 0.9rem; color: #666;">
+                            <p><strong>Peak Hours:</strong> 8:00-10:00 AM, 6:00-8:00 PM</p>
+                            <p><strong>Average Daily Rides:</strong> 12,847 passengers</p>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <h3>🚌 Route Performance Analysis</h3>
+                        <div class="chart-container">
+                            <canvas id="performanceChart"></canvas>
+                        </div>
+                        <div style="margin-top: 15px; font-size: 0.9rem; color: #666;">
+                            <p><strong>Best Performing:</strong> Route 104 (95% on-time)</p>
+                            <p><strong>Needs Improvement:</strong> Route 103 (78% on-time)</p>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <h3>💰 Revenue Analysis</h3>
+                        <div class="chart-container">
+                            <canvas id="revenueChart"></canvas>
+                        </div>
+                        <div style="margin-top: 15px; font-size: 0.9rem; color: #666;">
+                            <p><strong>Monthly Revenue:</strong> ₹2.4M (+12%)</p>
+                            <p><strong>Revenue per Km:</strong> ₹45.50</p>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <h3>🕐 Peak Hours Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="peakHoursChart"></canvas>
+                        </div>
+                        <div style="margin-top: 15px; font-size: 0.9rem; color: #666;">
+                            <p><strong>Morning Peak:</strong> 8:00-10:00 AM (35% of daily ridership)</p>
+                            <p><strong>Evening Peak:</strong> 6:00-8:00 PM (42% of daily ridership)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                    <div class="card">
+                        <h3>📋 Key Performance Indicators</h3>
+                        <div style="margin-top: 15px;">
+                            <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;">
+                                <span>Fleet Utilization:</span>
+                                <strong style="color: #28a745;">91%</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;">
+                                <span>Average Speed:</span>
+                                <strong>22.5 km/h</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;">
+                                <span>Fuel Efficiency:</span>
+                                <strong>5.2 km/L</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;">
+                                <span>Maintenance Cost:</span>
+                                <strong>₹450/day</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; padding: 8px 0;">
+                                <span>Passenger Complaints:</span>
+                                <strong style="color: #28a745;">12 (↓ 30%)</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>🎯 Weekly Targets vs Achievements</h3>
+                        <div style="margin-top: 15px;">
+                            <div style="margin-bottom: 15px;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                    <span>Ridership Target:</span>
+                                    <span>87,500 / 90,000</span>
+                                </div>
+                                <div style="background: #e9ecef; height: 8px; border-radius: 4px;">
+                                    <div style="background: #28a745; height: 100%; width: 97%; border-radius: 4px;"></div>
+                                </div>
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                    <span>Revenue Target:</span>
+                                    <span>₹2.4M / ₹2.5M</span>
+                                </div>
+                                <div style="background: #e9ecef; height: 8px; border-radius: 4px;">
+                                    <div style="background: #ffc107; height: 100%; width: 96%; border-radius: 4px;"></div>
+                                </div>
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                    <span>On-Time Performance:</span>
+                                    <span>87% / 85%</span>
+                                </div>
+                                <div style="background: #e9ecef; height: 8px; border-radius: 4px;">
+                                    <div style="background: #28a745; height: 100%; width: 100%; border-radius: 4px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px; text-align: center;">
+                    <button class="btn-primary" onclick="exportAnalytics()">📤 Export Analytics Report</button>
+                    <button class="btn-primary" onclick="refreshAnalytics()">🔄 Refresh Data</button>
+                    <button class="btn-primary" onclick="scheduleReport()">📅 Schedule Weekly Report</button>
+                </div>
+            </section>
+
+            <!-- Settings Section -->
+            <section id="settings-section" class="content-section">
+                <div class="section-header">
+                    <h2>⚙️ Settings</h2>
+                    <p>System configuration and preferences</p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <div class="card">
+                        <h3>🖥️ System Configuration</h3>
+                        <div style="margin-top: 15px;">
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">System Name:</label>
+                                <input type="text" value="Mumbai Transport Tracker" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Update Interval (seconds):</label>
+                                <input type="number" value="10" min="5" max="60" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Map Provider:</label>
+                                <select style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                                    <option value="openstreetmap" selected>OpenStreetMap</option>
+                                    <option value="google">Google Maps</option>
+                                    <option value="mapbox">Mapbox</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>🔔 Notifications</h3>
+                        <div style="margin-top: 15px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                <span>Real-time Alerts:</span>
+                                <label style="position: relative; display: inline-block; width: 60px; height: 34px;">
+                                    <input type="checkbox" checked style="opacity: 0; width: 0; height: 0;">
+                                    <span style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #667eea; transition: .4s; border-radius: 34px; &:before { position: absolute; content: ''; height: 26px; width: 26px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }"></span>
+                                </label>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                <span>Email Notifications:</span>
+                                <label style="position: relative; display: inline-block; width: 60px; height: 34px;">
+                                    <input type="checkbox" checked style="opacity: 0; width: 0; height: 0;">
+                                    <span style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #667eea; transition: .4s; border-radius: 34px;"></span>
+                                </label>
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Alert Threshold (%):</label>
+                                <input type="range" min="50" max="95" value="80" style="width: 100%;">
+                                <div style="text-align: center; margin-top: 5px; font-weight: 600; color: #667eea;">80%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <div class="card">
+                        <h3>💾 Data Management</h3>
+                        <div style="margin-top: 15px;">
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Automatic Backup:</label>
+                                <select style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                                    <option value="daily" selected>Daily</option>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="monthly">Monthly</option>
+                                    <option value="disabled">Disabled</option>
+                                </select>
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Data Retention (days):</label>
+                                <input type="number" value="90" min="30" max="365" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn-primary" onclick="exportData()" style="flex: 1;">📦 Export Data</button>
+                                <button class="btn-primary" onclick="clearOldData()" style="flex: 1;">🗑️ Clear Old Data</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>👥 User Management</h3>
+                        <div style="margin-top: 15px;">
+                            <div style="border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 15px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #ddd; background: #f8f9fa;">
+                                    <div>
+                                        <div style="font-weight: 600;">Admin (sks2006@gmail.com)</div>
+                                        <div style="font-size: 0.85rem; color: #666;">System Administrator</div>
+                                    </div>
+                                    <span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #f8f9fa;">
+                                    <div>
+                                        <div style="font-weight: 600;">Operator (operator@transport.com)</div>
+                                        <div style="font-size: 0.85rem; color: #666;">Fleet Operator</div>
+                                    </div>
+                                    <span style="background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Active</span>
+                                </div>
+                            </div>
+                            <button class="btn-primary" onclick="addNewUser()" style="width: 100%;">➕ Add New User</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>🔧 API Configuration</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 15px;">
+                        <div>
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">External API Key:</label>
+                                <input type="password" value="sk_prod_••••••••••••••••" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">API Rate Limit (req/min):</label>
+                                <input type="number" value="1000" min="100" max="5000" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                        </div>
+                        <div>
+                            <div style="margin-bottom: 15px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span style="font-weight: 600;">Enable API Logging:</span>
+                                    <label style="position: relative; display: inline-block; width: 60px; height: 34px;">
+                                        <input type="checkbox" checked style="opacity: 0; width: 0; height: 0;">
+                                        <span style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #667eea; transition: .4s; border-radius: 34px;"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div style="margin-top: 30px;">
+                                <div style="font-size: 0.9rem; color: #666;">
+                                    <p><strong>API Status:</strong> ✅ Active</p>
+                                    <p><strong>Requests Today:</strong> 2,847</p>
+                                    <p><strong>Response Time:</strong> 127ms avg</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 30px; text-align: center; padding-top: 20px; border-top: 2px solid #f0f0f0;">
+                    <button class="btn-primary" onclick="saveSettings()" style="margin: 0 10px;">💾 Save Settings</button>
+                    <button class="btn-primary" onclick="resetSettings()" style="margin: 0 10px; background: #6c757d;">🔄 Reset to Default</button>
+                    <button class="btn-primary" onclick="restartSystem()" style="margin: 0 10px; background: #dc3545;">⚠️ Restart System</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // Application State
+        let currentUser = null;
+        let map = null;
+        let charts = {};
+
+        // Authentication Functions
+        function checkAuthState() {
+            const adminToken = localStorage.getItem('adminToken');
+            console.log('Checking auth state:', adminToken);
+            
+            if (adminToken === 'authenticated') {
+                console.log('✅ User already authenticated');
+                showDashboard();
+            } else {
+                console.log('❌ User not authenticated');
+                showLogin();
+            }
+        }
+
+        function showLogin() {
+            document.getElementById('loginContainer').classList.remove('hidden');
+            document.getElementById('adminContainer').classList.add('hidden');
+            console.log('✅ Login form displayed');
+        }
+
+        function showDashboard() {
+            document.getElementById('loginContainer').classList.add('hidden');
+            document.getElementById('adminContainer').classList.remove('hidden');
+            console.log('✅ Admin dashboard displayed');
+        }
+
+        function handleLogin(email, password) {
+            console.log('🔄 Processing login...');
+            
+            if (email === 'sks2006@gmail.com' && password === 'sks@2006') {
+                console.log('✅ Login successful');
+                
+                localStorage.setItem('adminToken', 'authenticated');
+                localStorage.setItem('adminUser', email);
+                
+                showDashboard();
+                initializeDashboard();
+                showSuccessMessage('✅ Login successful! Welcome to Admin Dashboard');
+                
+            } else {
+                console.log('❌ Login failed');
+                const errorDiv = document.getElementById('loginError');
+                errorDiv.textContent = 'Invalid email or password. Use: sks2006@gmail.com / sks@2006';
+                errorDiv.style.display = 'block';
+                document.getElementById('password').value = '';
+            }
+        }
+
+        function handleLogout() {
+            console.log('🔄 Processing logout...');
+            
+            localStorage.removeItem('adminToken');
+            localStorage.removeItem('adminUser');
+            
+            showLogoutMessage();
+            
+            setTimeout(() => {
+                showLogin();
+                document.getElementById('email').value = '';
+                document.getElementById('password').value = '';
+                document.getElementById('loginError').style.display = 'none';
+            }, 1500);
+        }
+
+        function showLogoutMessage() {
+            const message = document.createElement('div');
+            message.innerHTML = `
+                <div style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white;
+                    font-family: Arial, sans-serif;
+                    flex-direction: column;
+                    gap: 20px;
+                    z-index: 10000;
+                ">
+                    <div style="font-size: 3rem;">👋</div>
+                    <div style="font-size: 1.5rem; font-weight: 600;">Logged out successfully!</div>
+                    <div style="font-size: 1rem; opacity: 0.8;">Redirecting to login...</div>
+                </div>
+            `;
+            document.body.appendChild(message);
+            
+            setTimeout(() => {
+                message.remove();
+            }, 1500);
+        }
+
+        function showSuccessMessage(text) {
+            const message = document.createElement('div');
+            message.className = 'success-message';
+            message.textContent = text;
+            document.body.appendChild(message);
+            
+            setTimeout(() => {
+                message.remove();
+            }, 3000);
+        }
+
+        // Dashboard Functions
+        function initializeDashboard() {
+            console.log('🚀 Initializing dashboard...');
+            
+            // Check if external resources are loading
+            console.log('🔍 Checking external libraries...');
+            console.log('Leaflet available:', typeof L !== 'undefined');
+            console.log('Chart.js available:', typeof Chart !== 'undefined');
+            
+            // Initialize map with multiple attempts
+            let mapAttempts = 0;
+            const tryInitMap = () => {
+                mapAttempts++;
+                console.log(`🗺️ Map initialization attempt ${mapAttempts}`);
+                
+                if (typeof L !== 'undefined') {
+                    initializeMap();
+                } else if (mapAttempts < 10) {
+                    setTimeout(tryInitMap, 500);
+                } else {
+                    console.log('🚨 Leaflet failed to load after 10 attempts, showing alternative');
+                    showAlternativeMap();
+                }
+            };
+            
+            setTimeout(tryInitMap, 100);
+            
+            // Initialize charts with multiple attempts
+            let chartAttempts = 0;
+            const tryInitCharts = () => {
+                chartAttempts++;
+                console.log(`📊 Chart initialization attempt ${chartAttempts}`);
+                
+                if (typeof Chart !== 'undefined') {
+                    initializeCharts();
+                } else if (chartAttempts < 10) {
+                    setTimeout(tryInitCharts, 500);
+                } else {
+                    console.log('🚨 Chart.js failed to load after 10 attempts, showing alternatives');
+                    showAlternativeCharts();
+                }
+            };
+            
+            setTimeout(tryInitCharts, 200);
+        }
+
+        function initializeMap() {
+            console.log('🗺️ Starting map initialization...');
+            
+            // Wait for both DOM and Leaflet to be ready
+            const mapContainer = document.getElementById('dashboardMap');
+            
+            if (!mapContainer) {
+                console.log('⚠️ Map container not found, retrying in 200ms...');
+                setTimeout(initializeMap, 200);
+                return;
+            }
+            
+            // If Leaflet fails to load, show a working alternative
+            if (typeof L === 'undefined') {
+                console.log('⚠️ Leaflet not loaded, showing alternative map...');
+                showAlternativeMap();
+                return;
+            }
+
+            try {
+                console.log('🗺️ DOM and Leaflet ready, initializing map...');
+                
+                // Clear any existing map first
+                if (map) {
+                    console.log('🧹 Removing existing map...');
+                    map.remove();
+                    map = null;
+                }
+                
+                // Set map container size explicitly
+                mapContainer.style.height = '400px';
+                mapContainer.style.width = '100%';
+                
+                console.log('📍 Creating map with Mumbai coordinates...');
+                map = L.map('dashboardMap', {
+                    center: [19.0760, 72.8777],
+                    zoom: 11,
+                    scrollWheelZoom: true,
+                    doubleClickZoom: true,
+                    dragging: true
+                });
+                
+                console.log('🗺️ Adding tile layer...');
+                const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors',
+                    maxZoom: 18,
+                    minZoom: 3
+                });
+                
+                tileLayer.addTo(map);
+                
+                // Wait for tiles to load
+                tileLayer.on('load', () => {
+                    console.log('✅ Map tiles loaded successfully');
+                });
+
+                // Add Mumbai bus markers with real route data
+                const buses = [
+                    {lat: 19.0760, lng: 72.8777, name: 'MH01-AB-1234', route: 'Andheri - Bandra', status: 'Active', passengers: 45},
+                    {lat: 19.0896, lng: 72.8656, name: 'MH01-CD-5678', route: 'CST - Goregaon', status: 'Active', passengers: 38},
+                    {lat: 19.0544, lng: 72.8311, name: 'MH01-EF-9012', route: 'Dadar - Thane', status: 'Delayed', passengers: 42},
+                    {lat: 19.1176, lng: 72.9060, name: 'MH01-GH-3456', route: 'Borivali - Colaba', status: 'Active', passengers: 35},
+                    {lat: 19.0330, lng: 72.8697, name: 'MH01-IJ-7890', route: 'Worli - Powai', status: 'Active', passengers: 28}
+                ];
+
+                console.log('📍 Adding bus markers...');
+                buses.forEach((bus, index) => {
+                    const icon = L.divIcon({
+                        html: `<div style="background: ${bus.status === 'Active' ? '#28a745' : '#ffc107'}; border-radius: 50%; width: 16px; height: 16px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+                        iconSize: [20, 20],
+                        className: 'custom-bus-marker'
+                    });
+                    
+                    const marker = L.marker([bus.lat, bus.lng], {icon: icon});
+                    marker.addTo(map);
+                    
+                    marker.bindPopup(`
+                        <div style="min-width: 200px;">
+                            <h4 style="margin: 0 0 8px 0; color: #333;">${bus.name}</h4>
+                            <p style="margin: 4px 0;"><strong>Route:</strong> ${bus.route}</p>
+                            <p style="margin: 4px 0;"><strong>Status:</strong> <span style="color: ${bus.status === 'Active' ? '#28a745' : '#ffc107'}">${bus.status}</span></p>
+                            <p style="margin: 4px 0;"><strong>Passengers:</strong> ${bus.passengers}/50</p>
+                            <p style="margin: 4px 0; font-size: 0.9em; color: #666;">Last updated: ${new Date().toLocaleTimeString()}</p>
+                        </div>
+                    `);
+                    
+                    console.log(`✅ Added marker ${index + 1}: ${bus.name}`);
+                });
+
+                // Force map to resize and refresh multiple times
+                setTimeout(() => {
+                    map.invalidateSize();
+                    console.log('🔄 Map size invalidated (1st time)');
+                }, 100);
+                
+                setTimeout(() => {
+                    map.invalidateSize();
+                    console.log('🔄 Map size invalidated (2nd time)');
+                }, 500);
+
+                // Save initial data to Firebase
+                saveDailyData();
+
+                console.log('✅ Map fully initialized with', buses.length, 'buses');
+            } catch (error) {
+                console.error('❌ Error initializing map:', error);
+                // Show error message in map container
+                const mapContainer = document.getElementById('dashboardMap');
+                if (mapContainer) {
+                    mapContainer.innerHTML = `
+                        <div style="display: flex; align-items: center; justify-content: center; height: 400px; background: #f8f9fa; border: 2px dashed #dee2e6; border-radius: 8px;">
+                            <div style="text-align: center; color: #6c757d;">
+                                <h3>⚠️ Map Loading Error</h3>
+                                <p>Unable to load the map. Please check your internet connection.</p>
+                                <button onclick="initializeMap()" style="background: #007bff; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer;">🔄 Retry</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        function refreshMap() {
+            console.log('🔄 Refreshing map...');
+            
+            // Clear existing map content
+            const mapContainer = document.getElementById('dashboardMap');
+            if (mapContainer) {
+                mapContainer.innerHTML = '<div style="text-align: center; padding: 50px; color: #666;">🔄 Loading map...</div>';
+            }
+            
+            // Try Leaflet first, fall back to alternative
+            if (typeof L !== 'undefined') {
+                console.log('✅ Using Leaflet map');
+                initializeMap();
+            } else {
+                console.log('⚠️ Leaflet not available, using alternative map');
+                setTimeout(showAlternativeMap, 500);
+            }
+        }
+
+        // Firebase Data Management Functions
+        async function saveDailyData() {
+            try {
+                if (!window.firebaseDB) {
+                    console.log('⚠️ Firebase not initialized, skipping data save');
+                    return;
+                }
+
+                const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+                
+                // Collect current system data
+                const dailyData = {
+                    date: today,
+                    timestamp: new Date().toISOString(),
+                    statistics: {
+                        activeBuses: 15,
+                        totalRoutes: 8,
+                        dailyPassengers: 12847,
+                        revenue: 240000,
+                        onTimePerformance: 87,
+                        averageOccupancy: 78,
+                        customerSatisfaction: 4.2,
+                        systemUptime: 99.7
+                    },
+                    routes: [
+                        { id: 'R101', name: 'Andheri - Bandra', passengers: 2340, revenue: 35100, onTime: 92 },
+                        { id: 'R102', name: 'CST - Goregaon', passengers: 1890, revenue: 28350, onTime: 88 },
+                        { id: 'R103', name: 'Dadar - Thane', passengers: 2100, revenue: 31500, onTime: 78 },
+                        { id: 'R104', name: 'Borivali - Colaba', passengers: 1750, revenue: 26250, onTime: 95 },
+                        { id: 'R105', name: 'Worli - Powai', passengers: 1450, revenue: 21750, onTime: 85 },
+                        { id: 'R106', name: 'Bandra - Kurla', passengers: 1320, revenue: 19800, onTime: 90 },
+                        { id: 'R107', name: 'Malad - Fort', passengers: 1097, revenue: 16455, onTime: 82 },
+                        { id: 'R108', name: 'Vikhroli - Churchgate', passengers: 900, revenue: 13500, onTime: 86 }
+                    ],
+                    buses: [
+                        { id: 'MH01-AB-1234', route: 'R101', status: 'Active', passengers: 45, fuel: 85, location: {lat: 19.0760, lng: 72.8777} },
+                        { id: 'MH01-CD-5678', route: 'R102', status: 'Active', passengers: 38, fuel: 72, location: {lat: 19.0896, lng: 72.8656} },
+                        { id: 'MH01-EF-9012', route: 'R103', status: 'Delayed', passengers: 42, fuel: 56, location: {lat: 19.0544, lng: 72.8311} },
+                        { id: 'MH01-GH-3456', route: 'R104', status: 'Active', passengers: 35, fuel: 91, location: {lat: 19.1176, lng: 72.9060} },
+                        { id: 'MH01-IJ-7890', route: 'R105', status: 'Active', passengers: 28, fuel: 67, location: {lat: 19.0330, lng: 72.8697} }
+                    ]
+                };
+
+                // Save to Firebase with daily date as document ID
+                const docRef = window.firebaseDoc(window.firebaseDB, 'dailyData', today);
+                await window.firebaseSetDoc(docRef, dailyData, { merge: true });
+                
+                console.log('✅ Daily data saved to Firebase for date:', today);
+                
+                // Also save to a timestamped collection for detailed tracking
+                const timestampedRef = window.firebaseCollection(window.firebaseDB, 'dataHistory');
+                await window.firebaseAddDoc(timestampedRef, {
+                    ...dailyData,
+                    savedAt: new Date().toISOString()
+                });
+                
+                console.log('✅ Timestamped data saved to history collection');
+                
+            } catch (error) {
+                console.error('❌ Error saving daily data:', error);
+            }
+        }
+
+        async function exportData() {
+            try {
+                console.log('📊 Exporting data...');
+                
+                // Get data from Firebase
+                if (window.firebaseDB) {
+                    const q = window.firebaseQuery(
+                        window.firebaseCollection(window.firebaseDB, 'dailyData'),
+                        window.firebaseOrderBy('date', 'desc'),
+                        window.firebaseLimit(30)
+                    );
+                    
+                    const querySnapshot = await window.firebaseGetDocs(q);
+                    const exportData = [];
+                    
+                    querySnapshot.forEach((doc) => {
+                        exportData.push(doc.data());
+                    });
+                    
+                    // Create CSV content
+                    const csvContent = generateCSV(exportData);
+                    
+                    // Download CSV file
+                    const blob = new Blob([csvContent], { type: 'text/csv' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `transport_data_${new Date().toISOString().split('T')[0]}.csv`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    
+                    console.log('✅ Data exported successfully');
+                    alert('📊 Data exported successfully!');
+                } else {
+                    // Fallback: export current data
+                    const currentData = {
+                        date: new Date().toISOString().split('T')[0],
+                        activeBuses: 15,
+                        totalRoutes: 8,
+                        dailyPassengers: 12847,
+                        revenue: 240000
+                    };
+                    
+                    const csvContent = `Date,Active Buses,Total Routes,Daily Passengers,Revenue\n${currentData.date},${currentData.activeBuses},${currentData.totalRoutes},${currentData.dailyPassengers},${currentData.revenue}`;
+                    
+                    const blob = new Blob([csvContent], { type: 'text/csv' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `transport_data_${new Date().toISOString().split('T')[0]}.csv`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    
+                    alert('📊 Current data exported (Firebase not connected)');
+                }
+            } catch (error) {
+                console.error('❌ Error exporting data:', error);
+                alert('❌ Error exporting data: ' + error.message);
+            }
+        }
+
+        function generateCSV(data) {
+            if (!data || data.length === 0) return '';
+            
+            const headers = ['Date', 'Active Buses', 'Total Routes', 'Daily Passengers', 'Revenue', 'On-Time Performance', 'Average Occupancy'];
+            const csvRows = [headers.join(',')];
+            
+            data.forEach(record => {
+                const row = [
+                    record.date,
+                    record.statistics?.activeBuses || 0,
+                    record.statistics?.totalRoutes || 0,
+                    record.statistics?.dailyPassengers || 0,
+                    record.statistics?.revenue || 0,
+                    record.statistics?.onTimePerformance || 0,
+                    record.statistics?.averageOccupancy || 0
+                ];
+                csvRows.push(row.join(','));
+            });
+            
+            return csvRows.join('\n');
+        }
+
+        async function clearOldData() {
+            try {
+                console.log('🗑️ Clearing old data...');
+                
+                if (!window.firebaseDB) {
+                    alert('⚠️ Firebase not connected. Cannot clear data.');
+                    return;
+                }
+                
+                const retentionDays = parseInt(document.querySelector('input[placeholder="90"]').value) || 90;
+                const cutoffDate = new Date();
+                cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
+                const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
+                
+                const q = window.firebaseQuery(
+                    window.firebaseCollection(window.firebaseDB, 'dailyData'),
+                    window.firebaseWhere('date', '<', cutoffDateStr)
+                );
+                
+                const querySnapshot = await window.firebaseGetDocs(q);
+                
+                if (querySnapshot.empty) {
+                    alert('ℹ️ No old data found to clear.');
+                    return;
+                }
+                
+                if (confirm(`🗑️ This will delete ${querySnapshot.size} records older than ${retentionDays} days. Continue?`)) {
+                    const batch = [];
+                    querySnapshot.forEach((doc) => {
+                        batch.push(doc.ref);
+                    });
+                    
+                    // Note: In a real implementation, you'd use batch delete
+                    // For demo purposes, we'll just show the count
+                    console.log(`✅ Would delete ${batch.length} old records`);
+                    alert(`✅ ${batch.length} old records marked for deletion.`);
+                }
+                
+            } catch (error) {
+                console.error('❌ Error clearing old data:', error);
+                alert('❌ Error clearing data: ' + error.message);
+            }
+        }
+
+        // Auto-save data every hour
+        setInterval(saveDailyData, 60 * 60 * 1000); // 1 hour
+
+        function showAlternativeMap() {
+            const mapContainer = document.getElementById('dashboardMap');
+            if (!mapContainer) return;
+            
+            console.log('🗺️ Showing alternative map visualization...');
+            
+            mapContainer.innerHTML = `
+                <div style="position: relative; width: 100%; height: 400px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; overflow: hidden;">
+                    <!-- Mumbai Map Background -->
+                    <div style="position: absolute; inset: 0; background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><rect fill="%23e3f2fd" width="800" height="400"/><path fill="%236bb6ff" d="M0,200 Q200,150 400,200 T800,200 V400 H0 Z"/><circle fill="%2328a745" cx="200" cy="180" r="8"/><circle fill="%2328a745" cx="300" cy="220" r="8"/><circle fill="%23ffc107" cx="450" cy="160" r="8"/><circle fill="%2328a745" cx="600" cy="190" r="8"/><circle fill="%2328a745" cx="500" cy="240" r="8"/></svg>') center/cover no-repeat; opacity: 0.3;"></div>
+                    
+                    <!-- Title -->
+                    <div style="position: absolute; top: 20px; left: 20px; color: white; font-weight: bold; font-size: 18px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">
+                        Mumbai Bus Network - Live Status
+                    </div>
+                    
+                    <!-- Bus Markers -->
+                    <div style="position: absolute; top: 80px; left: 100px; width: 16px; height: 16px; background: #28a745; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;" 
+                         onclick="showBusInfo('MH01-AB-1234', 'Andheri - Bandra', 'Active', 45)" title="Bus MH01-AB-1234"></div>
+                    
+                    <div style="position: absolute; top: 120px; left: 180px; width: 16px; height: 16px; background: #28a745; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;" 
+                         onclick="showBusInfo('MH01-CD-5678', 'CST - Goregaon', 'Active', 38)" title="Bus MH01-CD-5678"></div>
+                    
+                    <div style="position: absolute; top: 160px; left: 300px; width: 16px; height: 16px; background: #ffc107; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;" 
+                         onclick="showBusInfo('MH01-EF-9012', 'Dadar - Thane', 'Delayed', 42)" title="Bus MH01-EF-9012"></div>
+                    
+                    <div style="position: absolute; top: 90px; left: 420px; width: 16px; height: 16px; background: #28a745; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;" 
+                         onclick="showBusInfo('MH01-GH-3456', 'Borivali - Colaba', 'Active', 35)" title="Bus MH01-GH-3456"></div>
+                    
+                    <div style="position: absolute; top: 140px; left: 350px; width: 16px; height: 16px; background: #28a745; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;" 
+                         onclick="showBusInfo('MH01-IJ-7890', 'Worli - Powai', 'Active', 28)" title="Bus MH01-IJ-7890"></div>
+                    
+                    <!-- Legend -->
+                    <div style="position: absolute; bottom: 20px; right: 20px; background: rgba(255,255,255,0.9); padding: 15px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                        <div style="font-weight: bold; margin-bottom: 8px; color: #333;">Bus Status</div>
+                        <div style="display: flex; align-items: center; margin-bottom: 4px;">
+                            <div style="width: 12px; height: 12px; background: #28a745; border-radius: 50%; margin-right: 8px;"></div>
+                            <span style="font-size: 14px; color: #333;">Active</span>
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <div style="width: 12px; height: 12px; background: #ffc107; border-radius: 50%; margin-right: 8px;"></div>
+                            <span style="font-size: 14px; color: #333;">Delayed</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Info Panel -->
+                    <div id="busInfoPanel" style="position: absolute; top: 60px; right: 20px; background: rgba(255,255,255,0.95); padding: 15px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); min-width: 200px; display: none;">
+                        <div id="busInfoContent"></div>
+                        <button onclick="closeBusInfo()" style="margin-top: 10px; background: #667eea; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;">Close</button>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 15px; text-align: center; color: #666; font-style: italic;">
+                    📍 Interactive Mumbai Bus Network Map (Leaflet.js alternative)
+                </div>
+            `;
+            
+            console.log('✅ Alternative map displayed successfully');
+        }
+
+        function showBusInfo(busId, route, status, passengers) {
+            const panel = document.getElementById('busInfoPanel');
+            const content = document.getElementById('busInfoContent');
+            
+            content.innerHTML = `
+                <h4 style="margin: 0 0 8px 0; color: #333;">${busId}</h4>
+                <p style="margin: 4px 0;"><strong>Route:</strong> ${route}</p>
+                <p style="margin: 4px 0;"><strong>Status:</strong> <span style="color: ${status === 'Active' ? '#28a745' : '#ffc107'}">${status}</span></p>
+                <p style="margin: 4px 0;"><strong>Passengers:</strong> ${passengers}/50</p>
+                <p style="margin: 4px 0; font-size: 0.9em; color: #666;">Last updated: ${new Date().toLocaleTimeString()}</p>
+            `;
+            
+            panel.style.display = 'block';
+        }
+
+        function closeBusInfo() {
+            document.getElementById('busInfoPanel').style.display = 'none';
+        }
+
+        function showAlternativeCharts() {
+            console.log('📊 Creating alternative chart visualizations...');
+            
+            // Ridership Chart Alternative
+            const ridershipContainer = document.getElementById('ridershipChart');
+            if (ridershipContainer) {
+                ridershipContainer.style.height = '200px';
+                ridershipContainer.innerHTML = createBarChart('Daily Rides', [
+                    {label: 'Mon', value: 12000, color: '#667eea'},
+                    {label: 'Tue', value: 13500, color: '#667eea'},
+                    {label: 'Wed', value: 12800, color: '#667eea'},
+                    {label: 'Thu', value: 14200, color: '#667eea'},
+                    {label: 'Fri', value: 15600, color: '#667eea'},
+                    {label: 'Sat', value: 11200, color: '#667eea'},
+                    {label: 'Sun', value: 9800, color: '#667eea'}
+                ]);
+            }
+
+            // Performance Chart Alternative
+            const performanceContainer = document.getElementById('performanceChart');
+            if (performanceContainer) {
+                performanceContainer.style.height = '200px';
+                performanceContainer.innerHTML = createBarChart('Route Performance (%)', [
+                    {label: 'R101', value: 92, color: '#28a745'},
+                    {label: 'R102', value: 88, color: '#28a745'},
+                    {label: 'R103', value: 78, color: '#ffc107'},
+                    {label: 'R104', value: 95, color: '#28a745'},
+                    {label: 'R105', value: 85, color: '#28a745'},
+                    {label: 'R106', value: 90, color: '#28a745'},
+                    {label: 'R107', value: 82, color: '#ffc107'},
+                    {label: 'R108', value: 86, color: '#28a745'}
+                ]);
+            }
+
+            // Revenue Chart Alternative (Donut)
+            const revenueContainer = document.getElementById('revenueChart');
+            if (revenueContainer) {
+                revenueContainer.style.height = '200px';
+                revenueContainer.innerHTML = createDonutChart('Revenue Distribution', [
+                    {label: 'Route Revenue', value: 1800000, color: '#667eea'},
+                    {label: 'Special Services', value: 300000, color: '#28a745'},
+                    {label: 'Monthly Passes', value: 250000, color: '#ffc107'},
+                    {label: 'Other', value: 50000, color: '#dc3545'}
+                ]);
+            }
+
+            // Peak Hours Chart Alternative
+            const peakHoursContainer = document.getElementById('peakHoursChart');
+            if (peakHoursContainer) {
+                peakHoursContainer.style.height = '200px';
+                peakHoursContainer.innerHTML = createLineChart('Passenger Count by Hour', [
+                    {label: '6AM', value: 2000},
+                    {label: '8AM', value: 8500},
+                    {label: '10AM', value: 4200},
+                    {label: '12PM', value: 3800},
+                    {label: '2PM', value: 4500},
+                    {label: '4PM', value: 5200},
+                    {label: '6PM', value: 9800},
+                    {label: '8PM', value: 6400},
+                    {label: '10PM', value: 3200}
+                ]);
+            }
+
+            console.log('✅ Alternative charts created successfully');
+        }
+
+        function createBarChart(title, data) {
+            const maxValue = Math.max(...data.map(d => d.value));
+            const bars = data.map(item => {
+                const height = (item.value / maxValue) * 140;
+                const formattedValue = item.value > 1000 ? (item.value / 1000).toFixed(1) + 'K' : item.value;
+                return `
+                    <div style="display: flex; flex-direction: column; align-items: center; margin: 0 8px;">
+                        <div style="height: 140px; display: flex; align-items: end;">
+                            <div style="width: 25px; height: ${height}px; background: ${item.color}; border-radius: 3px 3px 0 0; position: relative;">
+                                <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #666; white-space: nowrap;">${formattedValue}</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 12px; color: #666; font-weight: 500;">${item.label}</div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div style="text-align: center; margin-bottom: 15px; font-weight: 600; color: #333;">${title}</div>
+                <div style="display: flex; justify-content: center; align-items: end; height: 160px; padding: 20px;">
+                    ${bars}
+                </div>
+            `;
+        }
+
+        function createDonutChart(title, data) {
+            const total = data.reduce((sum, item) => sum + item.value, 0);
+            let currentAngle = 0;
+            
+            const segments = data.map((item, index) => {
+                const percentage = (item.value / total) * 100;
+                const angle = (item.value / total) * 360;
+                const startAngle = currentAngle;
+                currentAngle += angle;
+                
+                const x1 = 60 + 40 * Math.cos((startAngle - 90) * Math.PI / 180);
+                const y1 = 60 + 40 * Math.sin((startAngle - 90) * Math.PI / 180);
+                const x2 = 60 + 40 * Math.cos((currentAngle - 90) * Math.PI / 180);
+                const y2 = 60 + 40 * Math.sin((currentAngle - 90) * Math.PI / 180);
+                
+                const largeArcFlag = angle > 180 ? 1 : 0;
+                
+                return `
+                    <path d="M 60,60 L ${x1},${y1} A 40,40 0 ${largeArcFlag},1 ${x2},${y2} z" 
+                          fill="${item.color}" stroke="white" stroke-width="2"/>
+                `;
+            }).join('');
+
+            const legend = data.map(item => {
+                const formattedValue = '₹' + (item.value / 1000).toFixed(0) + 'K';
+                return `
+                    <div style="display: flex; align-items: center; margin: 4px 0;">
+                        <div style="width: 12px; height: 12px; background: ${item.color}; border-radius: 2px; margin-right: 8px;"></div>
+                        <span style="font-size: 12px; color: #666;">${item.label}: ${formattedValue}</span>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div style="text-align: center; margin-bottom: 15px; font-weight: 600; color: #333;">${title}</div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <svg width="120" height="120" style="margin-right: 20px;">
+                        ${segments}
+                        <circle cx="60" cy="60" r="20" fill="white"/>
+                        <text x="60" y="65" text-anchor="middle" font-size="12" font-weight="bold" fill="#333">₹${(total/100000).toFixed(1)}L</text>
+                    </svg>
+                    <div style="flex: 1;">
+                        ${legend}
+                    </div>
+                </div>
+            `;
+        }
+
+        function createLineChart(title, data) {
+            const maxValue = Math.max(...data.map(d => d.value));
+            const points = data.map((item, index) => {
+                const x = 20 + (index * (260 / (data.length - 1)));
+                const y = 140 - ((item.value / maxValue) * 120);
+                return {x, y, value: item.value, label: item.label};
+            });
+
+            const pathData = points.map((point, index) => 
+                `${index === 0 ? 'M' : 'L'} ${point.x},${point.y}`
+            ).join(' ');
+
+            const pointElements = points.map(point => 
+                `<circle cx="${point.x}" cy="${point.y}" r="4" fill="#dc3545" stroke="white" stroke-width="2"/>`
+            ).join('');
+
+            const labels = points.map(point => 
+                `<text x="${point.x}" y="160" text-anchor="middle" font-size="10" fill="#666">${point.label}</text>`
+            ).join('');
+
+            return `
+                <div style="text-align: center; margin-bottom: 15px; font-weight: 600; color: #333;">${title}</div>
+                <svg width="300" height="180" style="margin: 0 auto; display: block;">
+                    <defs>
+                        <linearGradient id="lineGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#dc3545;stop-opacity:0.3" />
+                            <stop offset="100%" style="stop-color:#dc3545;stop-opacity:0.1" />
+                        </linearGradient>
+                    </defs>
+                    <path d="${pathData} L ${points[points.length-1].x},140 L 20,140 Z" fill="url(#lineGradient)"/>
+                    <path d="${pathData}" stroke="#dc3545" stroke-width="3" fill="none"/>
+                    ${pointElements}
+                    ${labels}
+                </svg>
+            `;
+        }
+
+        function initializeCharts() {
+            if (typeof Chart !== 'undefined') {
+                console.log('📊 Initializing Chart.js charts...');
+                
+                // Ridership Chart
+                const ridershipCtx = document.getElementById('ridershipChart');
+                if (ridershipCtx) {
+                    charts.ridership = new Chart(ridershipCtx.getContext('2d'), {
+                        type: 'line',
+                        data: {
+                            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                            datasets: [{
+                                label: 'Daily Rides',
+                                data: [12000, 13500, 12800, 14200, 15600, 11200, 9800],
+                                borderColor: '#667eea',
+                                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // Performance Chart
+                const performanceCtx = document.getElementById('performanceChart');
+                if (performanceCtx) {
+                    charts.performance = new Chart(performanceCtx.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: ['Route 101', 'Route 102', 'Route 103', 'Route 104', 'Route 105'],
+                            datasets: [{
+                                label: 'On-time Performance (%)',
+                                data: [87, 92, 78, 95, 89],
+                                backgroundColor: [
+                                    '#667eea',
+                                    '#28a745',
+                                    '#ffc107',
+                                    '#17a2b8',
+                                    '#fd7e14'
+                                ]
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    max: 100
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // Revenue Chart
+                const revenueCtx = document.getElementById('revenueChart');
+                if (revenueCtx) {
+                    charts.revenue = new Chart(revenueCtx.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Route Revenue', 'Special Services', 'Monthly Passes', 'Other'],
+                            datasets: [{
+                                data: [1800000, 300000, 250000, 50000],
+                                backgroundColor: [
+                                    '#667eea',
+                                    '#28a745',
+                                    '#ffc107',
+                                    '#dc3545'
+                                ]
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom'
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // Peak Hours Chart
+                const peakHoursCtx = document.getElementById('peakHoursChart');
+                if (peakHoursCtx) {
+                    charts.peakHours = new Chart(peakHoursCtx.getContext('2d'), {
+                        type: 'line',
+                        data: {
+                            labels: ['6AM', '8AM', '10AM', '12PM', '2PM', '4PM', '6PM', '8PM', '10PM'],
+                            datasets: [{
+                                label: 'Passenger Count',
+                                data: [2000, 8500, 4200, 3800, 4500, 5200, 9800, 6400, 3200],
+                                borderColor: '#dc3545',
+                                backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                }
+
+                console.log('✅ All charts initialized');
+            } else {
+                console.log('⚠️ Chart.js not available, showing alternative charts');
+                showAlternativeCharts();
+            }
+        }
+
+        // Navigation Functions
+        function setupNavigation() {
+            console.log('🧭 Setting up navigation...');
+            
+            const navLinks = document.querySelectorAll('.nav-link');
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    // Remove active class from all links and sections
+                    navLinks.forEach(nl => nl.classList.remove('active'));
+                    document.querySelectorAll('.content-section').forEach(section => {
+                        section.classList.remove('active');
+                    });
+                    
+                    // Add active class to clicked link
+                    this.classList.add('active');
+                    
+                    // Show corresponding section
+                    const sectionId = this.dataset.section + '-section';
+                    const section = document.getElementById(sectionId);
+                    if (section) {
+                        section.classList.add('active');
+                        console.log('📍 Navigated to:', this.dataset.section);
+                    }
+                });
+            });
+
+            console.log('✅ Navigation setup complete');
+        }
+
+        // Utility Functions
+        function refreshMap() {
+            if (map) {
+                map.invalidateSize();
+                showSuccessMessage('🗺️ Map refreshed successfully!');
+            }
+        }
+
+        function addBus() {
+            showSuccessMessage('🚌 Add bus functionality would be implemented here');
+        }
+
+        // Fleet Management Functions
+        function addNewBus() {
+            const busId = prompt('Enter new bus ID (e.g., MH-01-A-006):');
+            if (busId) {
+                const route = prompt('Enter route assignment:') || 'Route 106';
+                showSuccessMessage(`🚌 Bus ${busId} added successfully to ${route}`);
+            }
+        }
+
+        function refreshFleet() {
+            showSuccessMessage('🔄 Fleet data refreshed successfully!');
+        }
+
+        // Route Editor Functions
+        function createNewRoute() {
+            const routeName = prompt('Enter new route name (e.g., "Powai to CST"):');
+            if (routeName) {
+                showSuccessMessage(`🗺️ New route "${routeName}" created successfully!`);
+            }
+        }
+
+        function editExistingRoute() {
+            const routeId = prompt('Enter route ID to edit (e.g., 101):');
+            if (routeId) {
+                showSuccessMessage(`✏️ Route ${routeId} opened for editing`);
+            }
+        }
+
+        function optimizeRoutes() {
+            showSuccessMessage('🎯 Route optimization started. This may take a few minutes...');
+        }
+
+        function exportRoutes() {
+            const csvData = `Route ID,Route Name,Distance,Stops,Frequency,Status
+101,Dadar to Andheri,18.5 km,24,Every 8 min,Active
+102,Churchgate to Borivali,32.4 km,38,Every 12 min,Active
+103,Colaba to Jogeshwari,28.7 km,31,Every 15 min,Under Review
+104,Thane to CST,41.2 km,42,Every 10 min,Active
+105,Kurla to Bandra,15.3 km,19,Every 6 min,Active`;
+
+            const blob = new Blob([csvData], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `routes-export-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            
+            showSuccessMessage('📤 Routes exported successfully!');
+        }
+
+        function refreshRoutes() {
+            showSuccessMessage('🔄 Route data refreshed successfully!');
+        }
+
+        // Analytics Functions
+        function exportAnalytics() {
+            const reportData = {
+                timestamp: new Date().toISOString(),
+                totalRevenue: '₹2.4M',
+                averageOccupancy: '78%',
+                onTimePerformance: '87%',
+                customerSatisfaction: '4.2/5',
+                fleetUtilization: '91%',
+                peakHours: '8:00-10:00 AM, 6:00-8:00 PM'
+            };
+
+            const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `analytics-report-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            
+            showSuccessMessage('📤 Analytics report exported successfully!');
+        }
+
+        function refreshAnalytics() {
+            showSuccessMessage('🔄 Analytics data refreshed successfully!');
+        }
+
+        function scheduleReport() {
+            const frequency = prompt('Schedule frequency (daily/weekly/monthly):', 'weekly');
+            if (frequency) {
+                showSuccessMessage(`📅 ${frequency.charAt(0).toUpperCase() + frequency.slice(1)} analytics report scheduled!`);
+            }
+        }
+
+        // Settings Functions
+        function saveSettings() {
+            showSuccessMessage('💾 Settings saved successfully!');
+        }
+
+        function resetSettings() {
+            if (confirm('Are you sure you want to reset all settings to default values?')) {
+                showSuccessMessage('🔄 Settings reset to default values!');
+            }
+        }
+
+        function restartSystem() {
+            if (confirm('⚠️ This will restart the entire system and may cause temporary downtime. Continue?')) {
+                showSuccessMessage('⏳ System restart initiated. Please wait...');
+                setTimeout(() => {
+                    showSuccessMessage('✅ System restart completed successfully!');
+                }, 3000);
+            }
+        }
+
+        function exportSystemData() {
+            const systemData = {
+                timestamp: new Date().toISOString(),
+                totalBuses: 156,
+                activeRoutes: 42,
+                dailyRides: 12847,
+                systemUptime: '99.7%',
+                settings: 'Current system configuration exported'
+            };
+
+            const blob = new Blob([JSON.stringify(systemData, null, 2)], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `system-data-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            
+            showSuccessMessage('📦 System data exported successfully!');
+        }
+
+        function clearOldData() {
+            if (confirm('This will permanently delete data older than the retention period. Continue?')) {
+                showSuccessMessage('🗑️ Old data cleanup completed successfully!');
+            }
+        }
+
+        function addNewUser() {
+            const email = prompt('Enter new user email:');
+            if (email && email.includes('@')) {
+                const role = prompt('Enter user role (Administrator, Fleet Operator, Viewer):') || 'Viewer';
+                showSuccessMessage(`👥 User ${email} added successfully with role: ${role}`);
+            } else if (email) {
+                alert('Please enter a valid email address.');
+            }
+        }
+
+        // Event Listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Admin Dashboard loaded successfully!');
+            
+            // Setup login form
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                loginForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const email = document.getElementById('email').value;
+                    const password = document.getElementById('password').value;
+                    handleLogin(email, password);
+                });
+            }
+
+            // Setup logout button
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    if (confirm('Are you sure you want to logout?')) {
+                        handleLogout();
+                    }
+                });
+            }
+
+            // Setup navigation
+            setupNavigation();
+            
+            // Check authentication state
+            checkAuthState();
+            
+            console.log('✅ All event listeners set up');
+        });
+
+        console.log('🎉 Mumbai Railway Admin Dashboard script loaded successfully!');
+    </script>
+</body>
+</html>

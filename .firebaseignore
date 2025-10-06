@@ -1,0 +1,76 @@
+# Firebase Ignore - Files NOT to deploy
+
+# Documentation
+*.md
+README.md
+DEPLOYMENT_GUIDE.md
+FIREBASE_DEPLOYMENT.md
+QUICK_DEPLOY.md
+LOGIN_SYSTEM_README.md
+FINAL_TEST_CHECKLIST.md
+QUICK_TEST_GUIDE.md
+
+# Scripts
+deploy.sh
+quick-deploy.sh
+*.sh
+
+# Git
+.git
+.gitignore
+
+# Node modules
+node_modules/
+**/node_modules/**
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebaserc.backup
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Backup files
+*.backup
+*.bak
+*_backup.*
+*_old.*
+
+# Test files
+tests/
+*.test.js
+*.spec.js
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Package files (if not needed)
+package-lock.json
+yarn.lock
+
+# Documentation assets (if large)
+docs/
+assets/images/*.psd
+assets/images/*.ai
+
+# Functions node_modules (deployed separately)
+functions/node_modules/

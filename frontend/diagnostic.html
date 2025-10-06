@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Business Metrics Diagnostics</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1e1e1e;
+            color: #00ff00;
+        }
+        .check { color: #00ff00; }
+        .error { color: #ff0000; }
+        .warning { color: #ffaa00; }
+        pre { background: #000; padding: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Business Metrics Diagnostic Tool</h1>
+    <pre id="output"></pre>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <script>
+        const output = document.getElementById('output');
+        
+        function log(msg, type = 'check') {
+            const line = document.createElement('div');
+            line.className = type;
+            line.textContent = msg;
+            output.appendChild(line);
+        }
+        
+        async function runDiagnostics() {
+            log('═══════════════════════════════════════════', 'check');
+            log('BUSINESS METRICS DIAGNOSTIC TEST', 'check');
+            log('═══════════════════════════════════════════', 'check');
+            log('');
+            
+            // Test 1: Firebase SDK
+            log('TEST 1: Firebase SDK Loaded');
+            if (typeof firebase !== 'undefined') {
+                log('✅ Firebase SDK is loaded', 'check');
+            } else {
+                log('❌ Firebase SDK NOT loaded', 'error');
+                return;
+            }
+            log('');
+            
+            // Test 2: Initialize Firebase
+            log('TEST 2: Firebase Initialization');
+            try {
+                const firebaseConfig = {
+                    apiKey: "demo-key",
+                    authDomain: "publictrasport.firebaseapp.com",
+                    projectId: "publictrasport",
+                    storageBucket: "publictrasport.firebasestorage.app",
+                    messagingSenderId: "962133620369",
+                    appId: "1:962133620369:web:e2d91bee836938052cf130",
+                    measurementId: "G-YV4V1F7Z0T"
+                };
+                
+                firebase.initializeApp(firebaseConfig);
+                log('✅ Firebase initialized successfully', 'check');
+                
+                const db = firebase.firestore();
+                db.useEmulator('127.0.0.1', 8188);
+                log('✅ Connected to Firestore emulator', 'check');
+            } catch (error) {
+                log('❌ Firebase initialization failed: ' + error.message, 'error');
+                return;
+            }
+            log('');
+            
+            // Test 3: Check Collections
+            log('TEST 3: Firestore Collections');
+            try {
+                const db = firebase.firestore();
+                
+                const passengersSnap = await db.collection('passengers').get();
+                log(`✅ Passengers collection: ${passengersSnap.size} documents`, 'check');
+                
+                const bookingsSnap = await db.collection('bookings').get();
+                log(`✅ Bookings collection: ${bookingsSnap.size} documents`, 'check');
+                
+                const feedbackSnap = await db.collection('feedback').get();
+                log(`✅ Feedback collection: ${feedbackSnap.size} documents`, 'check');
+                
+                if (passengersSnap.size === 0) {
+                    log('⚠️  No data found. Run generateAllSampleData()', 'warning');
+                }
+            } catch (error) {
+                log('❌ Firestore query failed: ' + error.message, 'error');
+            }
+            log('');
+            
+            // Test 4: Sample Data
+            log('TEST 4: Sample Passenger Data');
+            try {
+                const db = firebase.firestore();
+                const sample = await db.collection('passengers').limit(1).get();
+                
+                if (!sample.empty) {
+                    const data = sample.docs[0].data();
+                    log('✅ Sample passenger found:', 'check');
+                    log(JSON.stringify({
+                        name: data.name,
+                        email: data.email,
+                        lifecycleStage: data.lifecycleStage,
+                        rfmSegment: data.rfmScore?.segment,
+                        clv: data.clv,
+                        totalBookings: data.totalBookings
+                    }, null, 2));
+                } else {
+                    log('⚠️  No passengers in database', 'warning');
+                }
+            } catch (error) {
+                log('❌ Sample query failed: ' + error.message, 'error');
+            }
+            log('');
+            
+            // Test 5: Emulator Status
+            log('TEST 5: Emulator Connection');
+            try {
+                const response = await fetch('http://127.0.0.1:8188');
+                log('✅ Firestore emulator is running', 'check');
+            } catch (error) {
+                log('❌ Firestore emulator not reachable. Run: firebase emulators:start', 'error');
+            }
+            log('');
+            
+            log('═══════════════════════════════════════════', 'check');
+            log('DIAGNOSTICS COMPLETE', 'check');
+            log('═══════════════════════════════════════════', 'check');
+        }
+        
+        // Run diagnostics
+        setTimeout(runDiagnostics, 500);
+    </script>
+</body>
+</html>

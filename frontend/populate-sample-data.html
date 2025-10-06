@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Populate Sample Data</title>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+    <h1>Populating Sample Data...</h1>
+    <div id="status"></div>
+    
+    <script>
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "demo-key",
+            projectId: "publictrasport"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        db.useEmulator('127.0.0.1', 8188);
+        
+        async function populateData() {
+            const status = document.getElementById('status');
+            
+            try {
+                // Sample routes - Mumbai Western Railway Line
+                const routes = [
+                    {
+                        id: 'route-west-1',
+                        name: 'Western Line Main',
+                        description: 'CSMT → Churchgate → Andheri → Borivali → Dahanu Road',
+                        color: '#FF5722',
+                        stops: ['CSMT', 'Churchgate', 'Charni Road', 'Marine Lines', 'Dadar', 'Bandra', 'Andheri', 'Borivali', 'Vasai Road', 'Dahanu Road'],
+                        active: true
+                    },
+                    {
+                        id: 'route-harbour-1', 
+                        name: 'Harbour Line',
+                        description: 'CSMT → Vashi → Panvel',
+                        color: '#2196F3',
+                        stops: ['CSMT', 'Kurla', 'Vashi', 'Belapur', 'Panvel'],
+                        active: true
+                    },
+                    {
+                        id: 'route-central-1',
+                        name: 'Central Line',
+                        description: 'CSMT → Thane → Kalyan',
+                        color: '#4CAF50',
+                        stops: ['CSMT', 'Dadar', 'Kurla', 'Ghatkopar', 'Thane', 'Kalyan'],
+                        active: true
+                    }
+                ];
+                
+                // Sample railway stations - Mumbai
+                const stops = [
+                    { id: 'CSMT', name: 'Chhatrapati Shivaji Maharaj Terminus', location: { latitude: 18.943888, longitude: 72.835991 }, routes: ['route-west-1', 'route-harbour-1', 'route-central-1'] },
+                    { id: 'Churchgate', name: 'Churchgate', location: { latitude: 18.932405, longitude: 72.827068 }, routes: ['route-west-1'] },
+                    { id: 'Charni Road', name: 'Charni Road', location: { latitude: 18.950842, longitude: 72.817993 }, routes: ['route-west-1'] },
+                    { id: 'Marine Lines', name: 'Marine Lines', location: { latitude: 18.944636, longitude: 72.823349 }, routes: ['route-west-1'] },
+                    { id: 'Dadar', name: 'Dadar', location: { latitude: 19.018474, longitude: 72.843037 }, routes: ['route-west-1', 'route-central-1'] },
+                    { id: 'Bandra', name: 'Bandra', location: { latitude: 19.054491, longitude: 72.837669 }, routes: ['route-west-1'] },
+                    { id: 'Andheri', name: 'Andheri', location: { latitude: 19.119465, longitude: 72.846323 }, routes: ['route-west-1'] },
+                    { id: 'Borivali', name: 'Borivali', location: { latitude: 19.230157, longitude: 72.857140 }, routes: ['route-west-1'] },
+                    { id: 'Vasai Road', name: 'Vasai Road', location: { latitude: 19.377831, longitude: 72.812088 }, routes: ['route-west-1'] },
+                    { id: 'Dahanu Road', name: 'Dahanu Road', location: { latitude: 19.969925, longitude: 72.710470 }, routes: ['route-west-1'] },
+                    { id: 'Kurla', name: 'Kurla', location: { latitude: 19.065788, longitude: 72.878899 }, routes: ['route-harbour-1', 'route-central-1'] },
+                    { id: 'Vashi', name: 'Vashi', location: { latitude: 19.077330, longitude: 73.016930 }, routes: ['route-harbour-1'] },
+                    { id: 'Belapur', name: 'Belapur', location: { latitude: 19.015279, longitude: 73.040672 }, routes: ['route-harbour-1'] },
+                    { id: 'Panvel', name: 'Panvel', location: { latitude: 18.989668, longitude: 73.110596 }, routes: ['route-harbour-1'] },
+                    { id: 'Ghatkopar', name: 'Ghatkopar', location: { latitude: 19.086517, longitude: 72.907905 }, routes: ['route-central-1'] },
+                    { id: 'Thane', name: 'Thane', location: { latitude: 19.186176, longitude: 72.978088 }, routes: ['route-central-1'] },
+                    { id: 'Kalyan', name: 'Kalyan', location: { latitude: 19.243973, longitude: 73.129159 }, routes: ['route-central-1'] }
+                ];
+                
+                // Sample trains - Mumbai Local Trains
+                const buses = [
+                    {
+                        id: 'train-W1-101',
+                        route_id: 'route-west-1',
+                        vehicle_type: 'train',
+                        license_plate: 'WR-101',
+                        capacity: 12,         // 12 coaches
+                        current_load: 300,    // passengers
+                        status: 'active',
+                        location: { latitude: 18.9450, longitude: 72.8300 },
+                        speed: 45,
+                        last_updated: new Date()
+                    },
+                    {
+                        id: 'train-H1-205',
+                        route_id: 'route-harbour-1',
+                        vehicle_type: 'train', 
+                        license_plate: 'HR-205',
+                        capacity: 9,          // 9 coaches
+                        current_load: 185,    // passengers
+                        status: 'active',
+                        location: { latitude: 19.065788, longitude: 72.878899 },
+                        speed: 38,
+                        last_updated: new Date()
+                    },
+                    {
+                        id: 'train-C1-350',
+                        route_id: 'route-central-1',
+                        vehicle_type: 'train',
+                        license_plate: 'CR-350', 
+                        capacity: 15,         // 15 coaches
+                        current_load: 420,    // passengers
+                        status: 'active',
+                        location: { latitude: 19.018474, longitude: 72.843037 },
+                        speed: 52,
+                        last_updated: new Date()
+                    },
+                    {
+                        id: 'train-W1-102',
+                        route_id: 'route-west-1',
+                        vehicle_type: 'train',
+                        license_plate: 'WR-102',
+                        capacity: 12,         
+                        current_load: 267,    
+                        status: 'active',
+                        location: { latitude: 19.119465, longitude: 72.846323 }, // At Andheri
+                        speed: 41,
+                        last_updated: new Date()
+                    },
+                    {
+                        id: 'train-W1-103',
+                        route_id: 'route-west-1',
+                        vehicle_type: 'train',
+                        license_plate: 'WR-103',
+                        capacity: 12,         
+                        current_load: 198,    
+                        status: 'active',
+                        location: { latitude: 19.230157, longitude: 72.857140 }, // At Borivali
+                        speed: 47,
+                        last_updated: new Date()
+                    }
+                ];
+                
+                status.innerHTML += 'Adding Mumbai railway routes...<br>';
+                for (const route of routes) {
+                    await db.collection('routes').doc(route.id).set(route);
+                }
+                
+                status.innerHTML += 'Adding railway stations...<br>';
+                for (const stop of stops) {
+                    await db.collection('stops').doc(stop.id).set(stop);
+                }
+                
+                status.innerHTML += 'Adding local trains...<br>';
+                for (const bus of buses) {
+                    await db.collection('buses').doc(bus.id).set(bus);
+                }
+                
+                status.innerHTML += '<strong style="color: green;">✅ Mumbai Railway data populated successfully!</strong><br>';
+                status.innerHTML += '<br>📊 Data Summary:<br>';
+                status.innerHTML += `• ${routes.length} Railway routes (Western, Harbour, Central lines)<br>`;
+                status.innerHTML += `• ${stops.length} Railway stations across Mumbai<br>`;
+                status.innerHTML += `• ${buses.length} Local trains currently tracked<br>`;
+                status.innerHTML += '<br>🚊 You can now:<br>';
+                status.innerHTML += '• Visit the admin dashboard to manage the train fleet<br>';
+                status.innerHTML += '• Check the passenger app to track local trains<br>';
+                status.innerHTML += '• Plan routes between Mumbai railway stations<br>';
+                status.innerHTML += '• View real-time train locations on the map<br>';
+                status.innerHTML += '• Access data in the Firebase Emulator UI<br>';
+                
+            } catch (error) {
+                status.innerHTML += `<strong style="color: red;">❌ Error: ${error.message}</strong><br>`;
+            }
+        }
+        
+        // Run when page loads
+        populateData();
+    </script>
+</body>
+</html>

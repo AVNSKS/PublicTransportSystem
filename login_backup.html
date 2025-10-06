@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mumbai Transport Tracker - Login</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Activity Tracker Service -->
+    <script src="frontend/services/activityTracker.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Animated background elements */
+        .bg-animation {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .bg-animation::before {
+            content: '';
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            top: 10%;
+            left: 10%;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .bg-animation::after {
+            content: '';
+            position: absolute;
+            width: 150px;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 50%;
+            bottom: 10%;
+            right: 10%;
+            animation: float 8s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(10deg); }
+        }
+
+        .login-container {
+            background: white;
+            padding: 50px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 450px;
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+            animation: slideIn 0.6s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .login-header h1 {
+            color: #333;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .login-header .subtitle {
+            color: #666;
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+
+        .role-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            background: #f8f9fa;
+            padding: 5px;
+            border-radius: 12px;
+        }
+
+        .role-tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .role-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .role-tab:not(.active) {
+            color: #666;
+            background: transparent;
+        }
+
+        .role-tab:not(.active):hover {
+            background: #e9ecef;
+        }
+
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .form-group {
+            position: relative;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 0.95rem;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #e3f2fd;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: #fafbfc;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            background: white;
+        }
+
+        .login-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .login-btn:active {
+            transform: translateY(0);
+        }
+
+        .login-btn.loading {
+            color: transparent;
+        }
+
+        .login-btn.loading::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            top: 50%;
+            left: 50%;
+            margin-left: -10px;
+            margin-top: -10px;
+            border: 2px solid transparent;
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 1s ease infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .demo-credentials {
+            margin-top: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 12px;
+            border-left: 4px solid #667eea;
+        }
+
+        .demo-credentials h4 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1rem;
+        }
+
+        .credential-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 0.9rem;
+        }
+
+        .credential-item:last-child {
+            border-bottom: none;
+        }
+
+        .credential-item .role {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .credential-item .email {
+            color: #666;
+            font-family: monospace;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #dc3545;
+            display: none;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #28a745;
+            display: none;
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 768px) {
+            .login-container {
+                margin: 20px;
+                padding: 30px 25px;
+            }
+
+            .login-header h1 {
+                font-size: 2rem;
+            }
+
+            .role-tabs {
+                flex-direction: column;
+                gap: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-animation"></div>
+    
+    <div class="login-container">
+        <div class="login-header">
+            <h1>🚌 Mumbai Transport</h1>
+            <p class="subtitle">Unified Access Portal</p>
+            
+            <div class="role-tabs">
+                <div class="role-tab active" data-role="admin" onclick="switchRole('admin')">
+                    👨‍💼 Admin
+                </div>
+                <div class="role-tab" data-role="user" onclick="switchRole('user')">
+                    👤 Passenger
+                </div>
+                <div class="role-tab" data-role="manager" onclick="switchRole('manager')">
+                    📊 Manager
+                </div>
+            </div>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+        <div class="success-message" id="successMessage"></div>
+
+        <form class="login-form" id="loginForm" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label for="email">📧 Email Address:</label>
+                <input type="email" id="email" name="email" required autocomplete="email">
+            </div>
+
+            <div class="form-group">
+                <label for="password">🔒 Password:</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password">
+            </div>
+
+            <button type="submit" class="login-btn" id="loginBtn">
+                🚀 Sign In to Dashboard
+            </button>
+        </form>
+
+        <div class="demo-credentials">
+            <h4>📋 Demo Credentials:</h4>
+            <div class="credential-item">
+                <span class="role">Admin:</span>
+                <span class="email">sks2006@gmail.com / sks@2006</span>
+            </div>
+            <div class="credential-item">
+                <span class="role">Passenger:</span>
+                <span class="email">user@example.com / user123</span>
+            </div>
+            <div class="credential-item">
+                <span class="role">Manager:</span>
+                <span class="email">manager@transport.gov.in / manager@123</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // User database with roles
+        const users = {
+            'sks2006@gmail.com': {
+                password: 'sks@2006',
+                role: 'admin',
+                name: 'Admin User',
+                redirectUrl: 'frontend/admin_dashboard/admin.html'
+            },
+            'user@example.com': {
+                password: 'user123',
+                role: 'user',
+                name: 'Passenger User',
+                redirectUrl: 'frontend/passenger_app/index.html'
+            },
+            'manager@transport.gov.in': {
+                password: 'manager@123',
+                role: 'manager',
+                name: 'Transport Manager',
+                redirectUrl: 'frontend/manager_dashboard/manager.html'
+            }
+        };
+
+        let currentRole = 'admin';
+
+        // Initialize with admin credentials
+        document.addEventListener('DOMContentLoaded', function() {
+            switchRole('admin');
+            
+            // Check if already authenticated
+            const isAuthenticated = localStorage.getItem('isAuthenticated');
+            const userRole = localStorage.getItem('userRole');
+            
+            if (isAuthenticated === 'true' && userRole) {
+                // Auto-redirect if already logged in
+                const user = Object.values(users).find(u => u.role === userRole);
+                if (user) {
+                    showSuccessMessage(`Welcome back! Redirecting to ${user.role} dashboard...`);
+                    setTimeout(() => {
+                        window.location.href = user.redirectUrl;
+                    }, 1500);
+                }
+            }
+        });
+
+        function switchRole(role) {
+            currentRole = role;
+            
+            // Update active tab
+            document.querySelectorAll('.role-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector(`[data-role="${role}"]`).classList.add('active');
+            
+            // Update form with role-specific credentials
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            
+            const roleCredentials = {
+                'admin': { email: 'sks2006@gmail.com', password: 'sks@2006' },
+                'user': { email: 'user@example.com', password: 'user123' },
+                'manager': { email: 'manager@transport.gov.in', password: 'manager@123' }
+            };
+            
+            const creds = roleCredentials[role];
+            emailInput.value = creds.email;
+            passwordInput.value = creds.password;
+            
+            // Update button text
+            const loginBtn = document.getElementById('loginBtn');
+            const roleTexts = {
+                'admin': '🚀 Access Admin Dashboard',
+                'user': '🚌 Access Passenger App',
+                'manager': '📊 Access Manager Portal'
+            };
+            loginBtn.innerHTML = roleTexts[role];
+            
+            hideMessages();
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const loginBtn = document.getElementById('loginBtn');
+            
+            // Show loading state
+            loginBtn.classList.add('loading');
+            loginBtn.disabled = true;
+            hideMessages();
+            
+            // Simulate network delay
+            setTimeout(() => {
+                // Validate credentials
+                const user = users[email];
+                
+                if (!user) {
+                    showErrorMessage('❌ Email address not found!');
+                    resetLoginButton();
+                    return;
+                }
+                
+                if (user.password !== password) {
+                    showErrorMessage('❌ Invalid password!');
+                    resetLoginButton();
+                    return;
+                }
+                
+                // Check if role matches selected tab
+                if (user.role !== currentRole) {
+                    showErrorMessage(`❌ This account is not authorized for ${currentRole} access!`);
+                    resetLoginButton();
+                    return;
+                }
+                
+                // Successful login
+                localStorage.setItem('isAuthenticated', 'true');
+                localStorage.setItem('userRole', user.role);
+                localStorage.setItem('userName', user.name);
+                localStorage.setItem('userEmail', email);
+                
+                // Initialize activity tracker
+                if (window.activityTracker) {
+                    window.activityTracker.init(email, user.role);
+                    console.log('📊 Activity tracking initialized for:', email);
+                }
+                
+                showSuccessMessage(`✅ Welcome ${user.name}! Redirecting to ${user.role} dashboard...`);
+                
+                // Redirect after success message
+                setTimeout(() => {
+                    window.location.href = user.redirectUrl;
+                }, 2000);
+            }, 1000);
+        }
+
+        function resetLoginButton() {
+            const loginBtn = document.getElementById('loginBtn');
+            loginBtn.classList.remove('loading');
+            loginBtn.disabled = false;
+        }
+
+        function showErrorMessage(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            resetLoginButton();
+        }
+
+        function showSuccessMessage(message) {
+            const successDiv = document.getElementById('successMessage');
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+        }
+
+        function hideMessages() {
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('successMessage').style.display = 'none';
+        }
+
+        // Handle Enter key in form
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') {
+                document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+            }
+        });
+
+        console.log('🚌 Mumbai Transport Login System Initialized');
+        console.log('Available roles:', Object.keys(users).map(email => `${users[email].role}: ${email}`));
+    </script>
+</body>
+</html>

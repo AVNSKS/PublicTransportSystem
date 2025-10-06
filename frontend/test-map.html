@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map Test</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { margin: 0; padding: 20px; font-family: Arial, sans-serif; }
+        #testMap { 
+            height: 400px; 
+            width: 100%; 
+            border: 2px solid #333;
+            background: #f0f0f0;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 10px;
+            background: #e3f2fd;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🗺️ Leaflet Map Test</h1>
+    <div class="status" id="status">Loading...</div>
+    <div id="testMap"></div>
+    
+    <script>
+        document.getElementById('status').innerHTML = '⏳ Initializing map...';
+        
+        try {
+            // Check if Leaflet is loaded
+            if (typeof L === 'undefined') {
+                document.getElementById('status').innerHTML = '❌ Error: Leaflet library not loaded';
+                throw new Error('Leaflet not loaded');
+            }
+            
+            document.getElementById('status').innerHTML = '✅ Leaflet loaded, creating map...';
+            
+            // Initialize map
+            const map = L.map('testMap').setView([37.7749, -122.4194], 13);
+            
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+            
+            // Add a test marker
+            L.marker([37.7749, -122.4194])
+                .addTo(map)
+                .bindPopup('🚌 Test Bus Location')
+                .openPopup();
+            
+            // Add some test bus markers
+            const testBuses = [
+                { lat: 37.7849, lng: -122.4094, route: '101' },
+                { lat: 37.7649, lng: -122.4294, route: '205' },
+                { lat: 37.7549, lng: -122.4394, route: '350' }
+            ];
+            
+            testBuses.forEach(bus => {
+                L.marker([bus.lat, bus.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-bus-icon',
+                        html: `<div style="
+                            background: #4CAF50;
+                            color: white;
+                            border: 2px solid white;
+                            border-radius: 50%;
+                            width: 30px;
+                            height: 30px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            font-weight: bold;
+                            font-size: 12px;
+                            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                        ">🚌</div>`,
+                        iconSize: [30, 30],
+                        iconAnchor: [15, 15]
+                    })
+                }).addTo(map)
+                  .bindPopup(`Bus Route ${bus.route}`);
+            });
+            
+            document.getElementById('status').innerHTML = '🎉 Map loaded successfully! You should see San Francisco with bus markers.';
+            
+        } catch (error) {
+            console.error('Map initialization error:', error);
+            document.getElementById('status').innerHTML = `❌ Error: ${error.message}`;
+        }
+    </script>
+</body>
+</html>

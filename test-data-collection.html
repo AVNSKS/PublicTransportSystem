@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Collection Test</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Daily Data Logger Service -->
+    <script src="frontend/services/dailyDataLogger.js"></script>
+    
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .test-panel {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        .log-output {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 20px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #00ff00;
+            padding-left: 10px;
+        }
+        
+        .success {
+            color: #00ff00;
+        }
+        
+        .error {
+            color: #ff0000;
+        }
+        
+        .info {
+            color: #00bfff;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-panel">
+        <h1>📊 Daily Data Collection System - Live Test</h1>
+        
+        <h3>Test Actions:</h3>
+        <div>
+            <button onclick="testLogin()">🔐 Test Login Event</button>
+            <button onclick="testRouteSearch()">🗺️ Test Route Search</button>
+            <button onclick="testBooking()">🎫 Test Booking</button>
+            <button onclick="testPageView()">👁️ Test Page View</button>
+            <button onclick="testButtonClick()">🖱️ Test Button Click</button>
+            <button onclick="testNavigation()">🧭 Test Navigation</button>
+        </div>
+        
+        <div style="margin-top: 20px;">
+            <button onclick="viewTodayLogs()" style="background: #2196F3;">📋 View Today's Logs</button>
+            <button onclick="viewDailyStats()" style="background: #FF9800;">📊 View Daily Stats</button>
+            <button onclick="clearLogs()" style="background: #f44336;">🗑️ Clear Console</button>
+        </div>
+        
+        <div id="stats" class="stats-grid"></div>
+        
+        <div class="log-output" id="logOutput">
+            <div class="log-entry info">🚀 Data Logger initialized. Ready to test...</div>
+            <div class="log-entry info">💡 Click buttons above to test data logging</div>
+            <div class="log-entry info">📡 Data will be saved to Firebase Firestore in real-time</div>
+        </div>
+    </div>
+    
+    <script>
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "demo-key",
+            projectId: "publictrasport",
+            authDomain: "publictrasport.firebaseapp.com",
+            storageBucket: "publictrasport.firebasestorage.app"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        
+        // Connect to emulators if on localhost
+        if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+            db.useEmulator('127.0.0.1', 8188);
+            log('🔧 Connected to Firebase Emulator', 'info');
+        }
+        
+        function log(message, type = 'info') {
+            const output = document.getElementById('logOutput');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            output.appendChild(entry);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        async function testLogin() {
+            log('Testing login event...', 'info');
+            if (window.dailyDataLogger) {
+                await window.dailyDataLogger.logLogin('test@example.com', 'test@example.com', 'user');
+                log('✅ Login event logged successfully!', 'success');
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        async function testRouteSearch() {
+            log('Testing route search event...', 'info');
+            if (window.dailyDataLogger) {
+                await window.dailyDataLogger.logRouteSearch({
+                    origin: 'Andheri',
+                    destination: 'Churchgate',
+                    optimizeFor: 'time',
+                    resultsCount: 3
+                });
+                log('✅ Route search logged: Andheri → Churchgate', 'success');
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        async function testBooking() {
+            log('Testing booking event...', 'info');
+            if (window.dailyDataLogger) {
+                await window.dailyDataLogger.logBooking({
+                    userId: 'test@example.com',
+                    from: 'Andheri',
+                    to: 'Churchgate',
+                    amount: 25,
+                    ticketType: 'single',
+                    passengerCount: 1,
+                    bookingId: `test_${Date.now()}`,
+                    status: 'confirmed'
+                });
+                log('✅ Booking logged: ₹25 (Andheri → Churchgate)', 'success');
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        async function testPageView() {
+            log('Testing page view event...', 'info');
+            if (window.dailyDataLogger) {
+                await window.dailyDataLogger.logPageView('Test Page', {
+                    section: 'testing',
+                    action: 'manual_test'
+                });
+                log('✅ Page view logged', 'success');
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        async function testButtonClick() {
+            log('Testing button click event...', 'info');
+            if (window.dailyDataLogger) {
+                await window.dailyDataLogger.logButtonClick('Test Button', {
+                    location: 'test_panel',
+                    purpose: 'testing'
+                });
+                log('✅ Button click logged', 'success');
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        async function testNavigation() {
+            log('Testing navigation event...', 'info');
+            if (window.dailyDataLogger) {
+                await window.dailyDataLogger.logNavigation('Home Page', 'Test Page');
+                log('✅ Navigation logged: Home Page → Test Page', 'success');
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        async function viewTodayLogs() {
+            log('Fetching today\'s logs...', 'info');
+            if (window.dailyDataLogger) {
+                const logs = await window.dailyDataLogger.getTodayLogs();
+                log(`📋 Found ${logs.length} logs for today:`, 'success');
+                logs.forEach((logEntry, index) => {
+                    log(`  ${index + 1}. ${logEntry.action} - ${logEntry.sessionId}`, 'info');
+                });
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        async function viewDailyStats() {
+            log('Fetching daily statistics...', 'info');
+            if (window.dailyDataLogger) {
+                const stats = await window.dailyDataLogger.getDailyStatsSummary();
+                if (stats) {
+                    log('📊 Daily Statistics:', 'success');
+                    log(JSON.stringify(stats, null, 2), 'info');
+                    
+                    // Display in stat cards
+                    const statsDiv = document.getElementById('stats');
+                    statsDiv.innerHTML = `
+                        <div class="stat-card">
+                            <div class="stat-label">Bookings</div>
+                            <div class="stat-value">${stats.bookings || 0}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Revenue</div>
+                            <div class="stat-value">₹${stats.revenue || 0}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Sessions</div>
+                            <div class="stat-value">${stats.sessions || 0}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Logins</div>
+                            <div class="stat-value">${stats.logins || 0}</div>
+                        </div>
+                    `;
+                } else {
+                    log('ℹ️ No statistics available for today yet', 'info');
+                }
+            } else {
+                log('❌ dailyDataLogger not available', 'error');
+            }
+        }
+        
+        function clearLogs() {
+            document.getElementById('logOutput').innerHTML = '';
+            log('Console cleared', 'info');
+        }
+        
+        // Auto-load stats on page load
+        setTimeout(() => {
+            viewDailyStats();
+        }, 2000);
+    </script>
+</body>
+</html>
